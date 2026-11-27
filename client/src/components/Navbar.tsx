@@ -1,0 +1,199 @@
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { LogOut, Menu, MessageSquare, ShieldCheck, Ticket, User, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { clientEnv } from '@/lib/env';
+import { cn } from '@/lib/utils';
+import { ThemeSelector } from './ThemeSelector';
+
+export function Navbar() {
+  const { user, logout, loading } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLogout = async () => {
+    setMobileMenuOpen(false);
+    await logout();
+    router.push('/');
+  };
+
+  const isStaff = user?.role === 'admin' || user?.role === 'agent';
+
+  const navLinkClass = (active: boolean) =>
+    cn(
+      'flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors',
+      active
+        ? 'border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]',
+    );
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md">
+      <div className="mx-auto flex h-15 max-w-full items-center justify-between px-3 sm:px-6">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <Image
+            src="/virallens-icon.png"
+            alt="ViralLens"
+            width={34}
+            height={34}
+            className="rounded-lg transition-transform group-hover:scale-105"
+          />
+          <div>
+            <span className="block text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+              {clientEnv.appName}
+            </span>
+            <span className="block text-[11px] text-[var(--text-muted)]">
+              virallens.com Support
+            </span>
+          </div>
+        </Link>
+
+        {/* Desktop Nav */}
+        <div className="flex items-center gap-2">
+          <nav className="hidden sm:flex items-center gap-1.5">
+            <Link
+              href={user ? '/chat' : '/'}
+              className={navLinkClass(pathname === '/' || pathname.startsWith('/chat'))}
+            >
+              <MessageSquare className="h-4 w-4" />
+              <span>Support Chat</span>
+            </Link>
+
+            {user && (
+              <Link href="/tickets" className={navLinkClass(pathname.startsWith('/tickets'))}>
+                <Ticket className="h-4 w-4" />
+                <span>My Tickets</span>
+              </Link>
+            )}
+
+            {isStaff && (
+              <Link href="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
+                <ShieldCheck className="h-4 w-4" />
+                <span>Admin</span>
+              </Link>
+            )}
+          </nav>
+
+          <ThemeSelector />
+
+          {!loading && user ? (
+            <div className="hidden sm:flex items-center gap-2 border-l border-[var(--border-subtle)] pl-2.5">
+              <div className="hidden md:flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                <User className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span className="max-w-[120px] truncate font-medium">{user.name}</span>
+                <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {user.role}
+                </span>
+              </div>
+              <button
+                onClick={handleLogout}
+                title="Log out"
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Logout</span>
+              </button>
+            </div>
+          ) : !loading ? (
+            <div className="hidden sm:flex items-center gap-2 border-l border-[var(--border-subtle)] pl-2.5">
+              <Link
+                href="/login"
+                className="rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                Login
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors"
+              >
+                Sign Up
+              </Link>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="Toggle navigation menu"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] sm:hidden"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Dropdown Navigation */}
+      {mobileMenuOpen && (
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3 space-y-1.5 sm:hidden">
+          <Link
+            href={user ? '/chat' : '/'}
+            onClick={() => setMobileMenuOpen(false)}
+            className={navLinkClass(pathname === '/' || pathname.startsWith('/chat'))}
+          >
+            <MessageSquare className="h-4 w-4" />
+            Support Chat
+          </Link>
+
+          {user && (
+            <Link
+              href="/tickets"
+              onClick={() => setMobileMenuOpen(false)}
+              className={navLinkClass(pathname.startsWith('/tickets'))}
+            >
+              <Ticket className="h-4 w-4" />
+              My Tickets
+            </Link>
+          )}
+
+          {isStaff && (
+            <Link
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className={navLinkClass(pathname.startsWith('/admin'))}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Admin Portal
+            </Link>
+          )}
+
+          {!loading && user ? (
+            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 mt-2">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                {user.name} ({user.role})
+              </span>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </button>
+            </div>
+          ) : !loading ? (
+            <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-2.5 mt-2">
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-center text-xs font-medium text-[var(--text-primary)]"
+              >
+                Login
+              </Link>
+              <Link
+                href="/signup"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl bg-[var(--accent)] py-2 text-center text-xs font-semibold text-[var(--accent-fg)]"
+              >
+                Sign Up
+              </Link>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </header>
+  );
+}
