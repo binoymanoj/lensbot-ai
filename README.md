@@ -135,20 +135,6 @@ Run `make` or `make help` for the interactive command screen:
 
 ---
 
-## 5. Cloud Deployment (Free Tier -> Paid)
-
-1. **Databases:** Provision **MongoDB Atlas M0** (`MONGODB_URI`) and **Qdrant Cloud Free Tier** (`QDRANT_URL`, `QDRANT_API_KEY`).
-2. **Backend (`server/` -> Render Free / Koyeb Free / Cloud Run):**
-   - Set **Root Directory** = `server` (Docker `server/Dockerfile` or `pnpm install --frozen-lockfile && pnpm build` -> `pnpm start`).
-   - Add Server, DB, Auth, and AI env vars from `.env.example`, setting `CLIENT_URL` and `ALLOWED_ORIGINS` to your Vercel URL.
-   - Run `pnpm seed` once against production DBs.
-3. **Frontend (`client/` -> Vercel Hobby Free):**
-   - Set **Root Directory** = `client`, Package Manager = `pnpm`.
-   - Set `NEXT_PUBLIC_API_URL=https://<your-backend-host>/api` and `NEXT_PUBLIC_APP_NAME=ViralLens Support`.
-4. **Paid Upgrade Path:** Scale host plans, Atlas cluster, Qdrant cluster, or swap models in `.env` / `/admin/ai-config` with zero code changes.
-
----
-
 ## Architecture Docs
 
 - [00-ARCHITECTURE.md](./docs/00-ARCHITECTURE.md) — System blueprint, `.env`, `Makefile`/Docker & hosting matrix
