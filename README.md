@@ -9,6 +9,37 @@ Domain-scoped AI customer support platform for **[ViralLens](https://virallens.c
 
 ---
 
+## Key Features
+
+### AI Chat & Customer Experience
+- **Real-Time Streaming Support Chat (SSE):** Token-by-token streaming responses, stop-generation control, cold-start server wake notice, and persistent conversation history for both guest visitors and signed-in users.
+- **Grounded RAG with Source Citations:** Semantic vector retrieval via Qdrant Cloud (plus automatic MongoDB `$text` keyword search fallback when embeddings/vector search are unavailable) with clickable official ViralLens citations.
+- **Smart Follow-Up Chips:** Context-aware follow-up suggestions generated after each answer (and topic-recovery pills after out-of-scope refusals) phrased naturally around ViralLens capabilities.
+- **Emotion / Frustration Detection & Auto High-Priority Escalation:** Detects frustrated or urgent tone (combining LLM sentiment classification, deterministic frustration cues, and repeated `thumbsDown` signals), switches replies into an empathetic de-escalation tone, automatically creates or upgrades a **High Priority** support ticket, and displays a calm Priority Ticket banner with optional guest email capture.
+- **Human Support Handoff & Ticket Tracking (`/tickets`):** One-click *"Talk to a Human"* escalation modal and a customer ticket dashboard showing specialist replies directly inside the conversation thread.
+
+### Guardrails, Safety & AI Reliability
+- **4-Layer Guardrail Pipeline:**
+  - **Layer 1 (Input Gate):** Message length cap, zero-width/bidi obfuscation stripping, regex heuristics, and Groq `llama-prompt-guard-2-86m` injection scoring.
+  - **Layer 2 (Scope, Intent & Sentiment Router):** Classifies turns (`VIRALLENS_IN_SCOPE`, `GENERAL_GREETING`, `OUT_OF_SCOPE`, `ESCALATE_HUMAN`), rewrites multi-turn follow-ups for retrieval, and scores frustration.
+  - **Layer 3 (Grounded RAG System Prompting):** Strict ViralLens-only evidence boundaries with an insufficient-context guard.
+  - **Layer 4 (Output Leak Guard):** Redacts accidental key/URI patterns (`gsk_`, `sk-or-v1-`, `hf_`, `mongodb+srv://`) before persistence and streaming.
+- **Multi-Provider LLM Failover & Circuit Breaker:** Primary Groq inference (`qwen/qwen3.8-27b`) with automatic OpenRouter fallback (`openrouter/free`, `qwen/qwen3.8-27b:free`) and a 60-second in-memory circuit breaker on consecutive upstream failures.
+- **Dual Embedding Strategy:** Primary Hugging Face Router (`BAAI/bge-small-en-v1.5`, 384-dim) with automatic OpenRouter fallback (`nvidia/nemotron-3.5-embed-1b:free`, 2048-dim) stored in dedicated Qdrant named vectors.
+
+### Admin Portal (`/admin`)
+- **In-App LLM Tracing & RAG Inspector (`/admin/traces`):** Built-in observability inside Admin (no external tracing SaaS required): 30-day token usage (`prompt` / `completion`), `avg` & `p95` latency, RAG retrieval speed, pipeline waterfall spans, Prompt-to-Response replay (with collapsible system prompt), and retrieved KB chunks + similarity scores.
+- **Operations & AI Analytics (`/admin`):** Live 30-day KPIs covering total conversations, AI turns, OpenRouter fallback rate, guardrail blocks, open & auto-escalated tickets, traced token usage, Qdrant KB sync coverage, and 👍/👎 user feedback.
+- **Human Agent Ticket Inbox (`/admin/tickets`):** Priority-sorted escalation queue (`high` -> `medium` -> `low`) with `High Priority` & `Auto-Escalated` badges, detected sentiment & AI summary, full conversation replay, direct specialist reply into customer chat, and resolution tracking.
+- **Knowledge Base Manager (`/admin/kb`):** Create, edit, upload (`.md`, `.txt`, `.pdf`), delete, and **"Re-index All"** ViralLens documentation with heading-aware chunking and SHA-256 deduplication synced to Qdrant.
+- **Live AI & Guardrails Configuration (`/admin/ai-config`):** Update Groq/OpenRouter models, temperature, `RAG_TOP_K`, similarity thresholds, guardrail strictness (`strict` / `balanced`), and custom system instructions in MongoDB without redeploying.
+
+### Authentication, Security & Architecture
+- **Google SSO + Password Auth & Guest History Sync:** Google Identity Services Sign-In (`POST /api/auth/google`) displaying Google profile pictures in the top navigation bar, email/password auth with `bcrypt` and password visibility toggle, seamless guest-to-account conversation migration, rotating `HttpOnly` refresh cookies with reuse detection, account lockout after failed attempts, per-route rate limiting, and NoSQL operator sanitization.
+- **Decoupled Cloud-Ready Architecture:** Zero shared code imports between `client/` (Next.js 16 on Vercel) and `server/` (Express 5 on Render), unified `.env` workflow, Docker Compose & `Makefile` automation, and `/api/health` readiness monitoring.
+
+---
+
 ## Screenshots & Visual Walkthrough
 
 ### Customer Support Chat
