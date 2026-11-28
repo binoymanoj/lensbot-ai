@@ -84,6 +84,12 @@ export function GoogleSignInButton({
       shape: 'pill',
       width,
     });
+
+    // Prevent browsers on dark themes from painting an opaque white canvas behind Google's light-scheme iframe
+    const renderedIframe = target.querySelector('iframe');
+    if (renderedIframe) {
+      renderedIframe.style.colorScheme = 'light';
+    }
   }, [mode, text]);
 
   useEffect(() => {
@@ -113,7 +119,11 @@ export function GoogleSignInButton({
         <div className="h-px w-full bg-[var(--border-subtle)]" />
       </div>
 
-      <div ref={containerRef} className="flex min-h-[44px] w-full justify-center" />
+      <div
+        ref={containerRef}
+        style={{ colorScheme: 'light' }}
+        className="flex min-h-[44px] w-full justify-center [color-scheme:light] [&>iframe]:[color-scheme:light]"
+      />
     </div>
   );
 }
