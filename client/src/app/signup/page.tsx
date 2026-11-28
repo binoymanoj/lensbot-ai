@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Circle, Lock, Mail, User } from 'lucide-react';
+import { CheckCircle2, Circle, Mail, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { PasswordInput } from '@/components/PasswordInput';
 
 export default function SignupPage() {
   const { signup, loginWithGoogle } = useAuth();
@@ -101,17 +102,12 @@ export default function SignupPage() {
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Password
             </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a strong password"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2.5 pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
+            <PasswordInput
+              value={password}
+              onChange={setPassword}
+              placeholder="Create a strong password"
+              autoComplete="new-password"
+            />
 
             <div className="mt-2.5 space-y-1">
               {checks.map((c) => (

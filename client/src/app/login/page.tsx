@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { PasswordInput } from '@/components/PasswordInput';
 
 export default function LoginPage() {
   const { login, loginWithGoogle } = useAuth();
@@ -83,17 +84,11 @@ export default function LoginPage() {
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Password
             </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2.5 pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
+            <PasswordInput
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+            />
           </div>
 
           {error && (
