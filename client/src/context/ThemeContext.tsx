@@ -4,8 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 
 export type ThemeId =
   | 'midnight-indigo'
-  | 'emerald-slate'
-  | 'amber-carbon'
+  | 'ocean-graphite'
+  | 'obsidian-mono'
   | 'crisp-daylight'
   | 'sage-paper'
   | 'warm-sand';
@@ -23,22 +23,22 @@ export const THEMES: ThemeOption[] = [
     id: 'midnight-indigo',
     name: 'Midnight Indigo',
     mode: 'dark',
-    bgSwatch: '#090b10',
+    bgSwatch: '#080b12',
     accentSwatch: '#6366f1',
   },
   {
-    id: 'emerald-slate',
-    name: 'Emerald Slate',
+    id: 'ocean-graphite',
+    name: 'Ocean Graphite',
     mode: 'dark',
-    bgSwatch: '#07110e',
-    accentSwatch: '#10b981',
+    bgSwatch: '#090c10',
+    accentSwatch: '#0ea5e9',
   },
   {
-    id: 'amber-carbon',
-    name: 'Amber Carbon',
+    id: 'obsidian-mono',
+    name: 'Obsidian Mono',
     mode: 'dark',
-    bgSwatch: '#0f0d0b',
-    accentSwatch: '#f59e0b',
+    bgSwatch: '#09090b',
+    accentSwatch: '#e4e4e7',
   },
   {
     id: 'crisp-daylight',
@@ -75,6 +75,11 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+const LEGACY_THEME_MAP: Record<string, ThemeId> = {
+  'emerald-slate': 'ocean-graphite',
+  'amber-carbon': 'obsidian-mono',
+};
+
 function isValidTheme(value: string | null): value is ThemeId {
   return THEMES.some((t) => t.id === value);
 }
@@ -92,7 +97,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    const initial = isValidTheme(saved) ? saved : DEFAULT_THEME;
+    const mapped = saved ? (LEGACY_THEME_MAP[saved] ?? saved) : null;
+    const initial = isValidTheme(mapped) ? mapped : DEFAULT_THEME;
+    if (saved && mapped && saved !== mapped) {
+      localStorage.setItem(THEME_STORAGE_KEY, initial);
+    }
     applyThemeAttribute(initial);
     // Sync state asynchronously after reading localStorage
     queueMicrotask(() => setThemeState(initial));

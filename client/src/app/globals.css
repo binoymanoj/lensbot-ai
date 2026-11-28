@@ -23,46 +23,46 @@ html[data-theme="midnight-indigo"] {
   --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
 }
 
-html[data-theme="emerald-slate"] {
-  --bg-app: #06100d;
-  --bg-surface: #0c1b16;
-  --bg-elevated: #11261f;
-  --bg-subtle: #163128;
-  --bg-glass: rgba(6, 16, 13, 0.88);
-  --border-subtle: #1b3b30;
-  --border-strong: #2a5949;
-  --text-primary: #effaf6;
-  --text-secondary: #bfd8cf;
-  --text-muted: #769c8f;
-  --accent: #10b981;
-  --accent-hover: #059669;
+html[data-theme="ocean-graphite"] {
+  --bg-app: #090c10;
+  --bg-surface: #10151c;
+  --bg-elevated: #161d26;
+  --bg-subtle: #1e2633;
+  --bg-glass: rgba(9, 12, 16, 0.88);
+  --border-subtle: #232c3a;
+  --border-strong: #364357;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8494a7;
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(16, 185, 129, 0.16);
-  --user-bubble: #059669;
+  --accent-soft: rgba(14, 165, 233, 0.15);
+  --user-bubble: #0284c7;
   --user-bubble-fg: #ffffff;
-  --code-bg: rgba(16, 185, 129, 0.16);
+  --code-bg: rgba(148, 163, 184, 0.16);
   --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
 }
 
-html[data-theme="amber-carbon"] {
-  --bg-app: #0e0c0a;
-  --bg-surface: #181411;
-  --bg-elevated: #211c17;
-  --bg-subtle: #2a231d;
-  --bg-glass: rgba(14, 12, 10, 0.88);
-  --border-subtle: #332a22;
-  --border-strong: #4f4033;
-  --text-primary: #faf6f0;
-  --text-secondary: #d6cbbd;
-  --text-muted: #968777;
-  --accent: #f59e0b;
-  --accent-hover: #d97706;
-  --accent-fg: #18120b;
-  --accent-soft: rgba(245, 158, 11, 0.16);
-  --user-bubble: #d97706;
-  --user-bubble-fg: #ffffff;
-  --code-bg: rgba(245, 158, 11, 0.16);
-  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+html[data-theme="obsidian-mono"] {
+  --bg-app: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181c;
+  --bg-subtle: #232329;
+  --bg-glass: rgba(9, 9, 11, 0.88);
+  --border-subtle: #27272e;
+  --border-strong: #3f3f49;
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-muted: #8a8a96;
+  --accent: #e4e4e7;
+  --accent-hover: #ffffff;
+  --accent-fg: #09090b;
+  --accent-soft: rgba(228, 228, 231, 0.12);
+  --user-bubble: #27272a;
+  --user-bubble-fg: #fafafa;
+  --code-bg: rgba(228, 228, 231, 0.12);
+  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
 }
 
 /* Light Themes */
