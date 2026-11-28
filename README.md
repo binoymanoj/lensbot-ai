@@ -9,6 +9,61 @@ Domain-scoped AI customer support platform for **[ViralLens](https://virallens.c
 
 ---
 
+## Screenshots & Visual Walkthrough
+
+### Customer Support Chat
+
+#### Welcome Screen & ViralLens Prompt Starters
+Clean support chat workspace with guest mode, collapsible/resizable history sidebar, prompt starters, and 6 persisted light/dark themes.
+
+![ViralLens Customer Support Welcome](./docs/screenshots/01-chatbot-welcome.png)
+
+#### RAG Citations & Smart Follow-Up Chips
+Grounded answers cite verified ViralLens knowledge base sources and render contextual follow-up chips (`event: followups`) phrased around ViralLens capabilities.
+
+![RAG Citations and Smart Follow-Up Chips](./docs/screenshots/02-chatbot-followups.png)
+
+#### Sentiment Detection & Auto High-Priority Escalation
+Frustrated or urgent messages automatically create a **High Priority** human support ticket, switch the assistant into an empathetic de-escalation tone, and show an inline priority ticket banner (with optional guest email capture).
+
+![Auto High-Priority Ticket Escalation](./docs/screenshots/03-chatbot-priority-escalation.png)
+
+#### Light & Dark Theme Switcher
+Switch seamlessly between dark themes (*Midnight Indigo*, *Ocean Graphite*, *Obsidian Mono*) and light themes (*Crisp Daylight*, *Sage Paper*, *Warm Sand*).
+
+![Theme Switcher and Crisp Daylight Mode](./docs/screenshots/04-chatbot-themes.png)
+
+---
+
+### Admin & Human Agent Portal (`/admin`)
+
+#### Operations & AI Analytics
+Real-time operational metrics covering 30-day turns, Groq vs. OpenRouter fallback rates, guardrail blocks, auto-escalations, token usage, average latency, Qdrant KB coverage, and feedback ratings.
+
+![Operations and AI Analytics Dashboard](./docs/screenshots/05-admin-analytics.png)
+
+#### Human Agent Ticket Inbox
+Priority-sorted escalation queue showing **High Priority** and **Auto-Escalated** badges with detected sentiment, AI summary, full conversation replay, and direct specialist reply into the customer thread.
+
+![Human Agent Ticket Inbox](./docs/screenshots/06-admin-tickets.png)
+
+#### In-App LLM Tracing & RAG Inspector
+Built-in observability inside `/admin/traces`: 30-day token usage (`prompt` / `completion`), `avg` & `p95` latency, pipeline span waterfall, Prompt-to-Response replay (with system prompt inspection), and Qdrant/MongoDB RAG chunk scores.
+
+![LLM Tracing and RAG Inspector](./docs/screenshots/07-admin-traces.png)
+
+#### Knowledge Base Manager (`MongoDB + Qdrant`)
+Create, edit, upload (`.md`, `.txt`, `.pdf`), delete, and re-index ViralLens documentation chunks synced to Qdrant vector search.
+
+![Knowledge Base Manager](./docs/screenshots/08-admin-kb.png)
+
+#### Live AI Models & Guardrail Configuration
+Tune Groq/OpenRouter models, temperature, `RAG_TOP_K`, similarity thresholds, guardrail strictness, and custom system addendums live in MongoDB without redeploying.
+
+![AI Models and Guardrail Configuration](./docs/screenshots/09-admin-ai-config.png)
+
+---
+
 ## Repository Layout
 
 ```text
@@ -129,8 +184,8 @@ Run `make` or `make help` for the interactive command screen:
 |---|---|
 | **Auth** | `POST /api/auth/signup`, `login`, `refresh`, `logout`, `claim-guest`; `GET /api/auth/me` |
 | **Chat** | `POST /api/chat/send` (SSE or JSON), `GET /api/chat/history`, `GET/DELETE /api/chat/conversations/:id`, `PATCH /api/chat/messages/:id/feedback` |
-| **Tickets** | `POST /api/tickets/escalate`, `GET /api/tickets/mine` |
-| **Admin / Agent** | `/api/admin/kb` (`GET/POST/PUT/DELETE`, `POST /reindex`), `/api/admin/tickets` (`GET`, `/:id/reply`, `/:id/status`), `GET/PUT /api/admin/ai-config`, `GET /api/admin/analytics` |
+| **Tickets** | `POST /api/tickets/escalate`, `PATCH /api/tickets/:id/guest-email`, `GET /api/tickets/mine` |
+| **Admin / Agent** | `/api/admin/kb` (`GET/POST/PUT/DELETE`, `POST /reindex`), `/api/admin/tickets` (`GET`, `/:id`, `/:id/reply`, `/:id/status`), `GET/PUT /api/admin/ai-config`, `GET /api/admin/analytics`, `GET /api/admin/traces` (`GET`, `/:id`) |
 | **Health** | `GET /api/health` (MongoDB + Qdrant connectivity & uptime) |
 
 ---
