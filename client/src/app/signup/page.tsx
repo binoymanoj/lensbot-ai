@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Circle, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 
 export default function SignupPage() {
-  const { signup } = useAuth();
+  const { signup, loginWithGoogle } = useAuth();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -32,6 +33,19 @@ export default function SignupPage() {
       router.push('/chat');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signup failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignup = async (credential: string) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const loggedIn = await loginWithGoogle(credential);
+      router.push(loggedIn.role === 'admin' || loggedIn.role === 'agent' ? '/admin' : '/chat');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google Sign-In failed');
     } finally {
       setSubmitting(false);
     }
@@ -129,6 +143,14 @@ export default function SignupPage() {
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
+
+        <div className="mt-5">
+          <GoogleSignInButton
+            text="continue_with"
+            onCredential={handleGoogleSignup}
+            onError={(msg) => setError(msg)}
+          />
+        </div>
 
         <p className="mt-5 text-center text-xs text-[var(--text-muted)]">
           Already have an account?{' '}

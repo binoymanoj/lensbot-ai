@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -15,19 +16,36 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const navigateByRole = (role: 'customer' | 'agent' | 'admin') => {
+    if (role === 'admin' || role === 'agent') {
+      router.push('/admin');
+    } else {
+      router.push('/chat');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError('');
     try {
       const loggedIn = await login(email, password);
-      if (loggedIn.role === 'admin' || loggedIn.role === 'agent') {
-        router.push('/admin');
-      } else {
-        router.push('/chat');
-      }
+      navigateByRole(loggedIn.role);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleLogin = async (credential: string) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const loggedIn = await loginWithGoogle(credential);
+      navigateByRole(loggedIn.role);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google Sign-In failed');
     } finally {
       setSubmitting(false);
     }
@@ -92,6 +110,14 @@ export default function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <div className="mt-5">
+          <GoogleSignInButton
+            text="continue_with"
+            onCredential={handleGoogleLogin}
+            onError={(msg) => setError(msg)}
+          />
+        </div>
 
         <p className="mt-5 text-center text-xs text-[var(--text-muted)]">
           Don&apos;t have an account?{' '}

@@ -177,7 +177,7 @@ Run `make` or `make help` for the interactive command screen:
 
 | Group | Endpoints |
 |---|---|
-| **Auth** | `POST /api/auth/signup`, `login`, `refresh`, `logout`, `claim-guest`; `GET /api/auth/me` |
+| **Auth** | `POST /api/auth/signup`, `login`, `google`, `refresh`, `logout`, `claim-guest`; `GET /api/auth/me` |
 | **Chat** | `POST /api/chat/send` (SSE or JSON), `GET /api/chat/history`, `GET/DELETE /api/chat/conversations/:id`, `PATCH /api/chat/messages/:id/feedback` |
 | **Tickets** | `POST /api/tickets/escalate`, `PATCH /api/tickets/:id/guest-email`, `GET /api/tickets/mine` |
 | **Admin / Agent** | `/api/admin/kb` (`GET/POST/PUT/DELETE`, `POST /reindex`), `/api/admin/tickets` (`GET`, `/:id`, `/:id/reply`, `/:id/status`), `GET/PUT /api/admin/ai-config`, `GET /api/admin/analytics`, `GET /api/admin/traces` (`GET`, `/:id`) |

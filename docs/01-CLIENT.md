@@ -93,10 +93,10 @@ client/
 - **Past Conversations Sidebar**: Lists user's/guest's saved conversations sorted by `lastMessageAt`, with delete and instant switching.
 
 ### 3.2 Authentication Pages (`/login`, `/signup`)
-- Client-side Zod validation mirroring server rules (valid email, strong password checklist on signup).
-- After successful login/signup:
+- Email/password auth with client-side Zod validation mirroring server rules, plus optional **Google SSO** (`GoogleSignInButton.tsx` via Google Identity Services ID token -> `POST /api/auth/google`).
+- After successful login/signup/Google SSO:
   - Stores `accessToken` in React memory.
-  - Checks if `localStorage` has a `guestSessionId`; if so, calls `POST /api/auth/claim-guest` so prior guest messages immediately appear in the authenticated sidebar.
+  - Transfers prior guest session messages cleanly via `guestSessionId` so they immediately appear in the authenticated sidebar.
 
 ### 3.3 Customer Ticket Tracking (`/tickets`)
 - Lists escalated conversations/tickets with status badges (`Open`, `In Progress`, `Resolved`), timestamps, and replies from ViralLens human agents.
@@ -149,3 +149,4 @@ export type ChatStreamEvent =
 - **Environment Variables in Vercel:**
   - `NEXT_PUBLIC_API_URL=https://<your-backend-host>/api`
   - `NEXT_PUBLIC_APP_NAME=ViralLens Support`
+  - `NEXT_PUBLIC_GOOGLE_CLIENT_ID=<optional-google-oauth-client-id>`

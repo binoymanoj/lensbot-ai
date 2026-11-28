@@ -40,6 +40,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
 
   GROQ_API_KEY: z.string().optional().default(''),
   GROQ_PRIMARY_MODEL: z.string().default('qwen/qwen3.8-27b'),

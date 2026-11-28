@@ -90,6 +90,17 @@ describe('Express App Security & Route Contracts', () => {
     expect(detailRes.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  it('validates body and returns 503 when Google SSO is unconfigured on /api/auth/google', async () => {
+    const badRes = await request(app).post('/api/auth/google').send({ credential: 'short' });
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const validShapeRes = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'header.payload.signature_longer_than_20_chars' });
+    expect([401, 503]).toContain(validShapeRes.status);
+  });
+
   it('returns 404 JSON for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
     expect(res.status).toBe(404);

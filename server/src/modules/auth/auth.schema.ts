@@ -25,3 +25,8 @@ export const loginSchema = z.object({
 export const claimGuestSchema = z.object({
   guestSessionId: z.string().regex(/^[a-zA-Z0-9_-]{20,80}$/, 'Invalid guestSessionId'),
 });
+
+export const googleLoginSchema = z.object({
+  credential: z.string().trim().min(20, 'Valid Google credential token is required').max(4096),
+  guestSessionId: z.string().regex(/^[a-zA-Z0-9_-]{20,80}$/).optional(),
+});

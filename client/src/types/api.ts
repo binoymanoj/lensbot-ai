@@ -5,6 +5,8 @@ export interface UserDto {
   name: string;
   email: string;
   role: UserRole;
+  authProvider?: 'local' | 'google' | 'both';
+  avatarUrl?: string | null;
   createdAt?: string;
 }
 

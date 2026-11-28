@@ -15,6 +15,7 @@ interface AuthContextValue {
   user: UserDto | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<UserDto>;
+  loginWithGoogle: (credential: string) => Promise<UserDto>;
   signup: (name: string, email: string, password: string) => Promise<UserDto>;
   logout: () => Promise<void>;
 }
@@ -54,6 +55,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const guestSessionId = getStoredGuestSessionId() ?? undefined;
+    const res = await apiFetch<{ user: UserDto; accessToken: string }>('/auth/google', {
+      method: 'POST',
+      skipAuthRefresh: true,
+      body: JSON.stringify({ credential, guestSessionId }),
+    });
+    setAccessToken(res.accessToken);
+    setUser(res.user);
+    if (guestSessionId) clearGuestSessionId();
+    return res.user;
+  }, []);
+
   const signup = useCallback(async (name: string, email: string, password: string) => {
     const guestSessionId = getStoredGuestSessionId() ?? undefined;
     const res = await apiFetch<{ user: UserDto; accessToken: string }>('/auth/signup', {
@@ -81,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );

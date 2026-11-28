@@ -104,7 +104,7 @@ To support **one single `.env` at the repo root** locally while keeping `server/
 
 | Collection | Key Fields | Indexes |
 |---|---|---|
-| **`users`** | `name`, `email`, `passwordHash` (`select: false`), `role` (`customer` \| `agent` \| `admin`), `failedLoginAttempts`, `lockUntil`, `lastLoginAt` | `email` (unique) |
+| **`users`** | `name`, `email`, `passwordHash` (`select: false`, nullable for Google SSO), `googleId`, `authProvider` (`local` \| `google` \| `both`), `avatarUrl`, `role` (`customer` \| `agent` \| `admin`), `failedLoginAttempts`, `lockUntil`, `lastLoginAt` | `email` (unique), `googleId` (unique, sparse) |
 | **`refresh_tokens`** | `userId`, `tokenHash`, `familyId`, `expiresAt`, `revokedAt`, `replacedByHash`, `userAgent`, `ip` | `tokenHash` (unique), `familyId`, `expiresAt` (TTL `expireAfterSeconds: 0`) |
 | **`conversations`** | `userId` (nullable), `guestSessionId` (nullable), `title`, `status` (`active` \| `escalated` \| `closed`), `messageCount`, `lastMessageAt` | `{ userId: 1, lastMessageAt: -1 }`, `{ guestSessionId: 1, lastMessageAt: -1 }` |
 | **`messages`** | `conversationId`, `role` (`user` \| `assistant` \| `agent`), `content`, `citations[]`, `followUps[]`, `sentimentMeta` (`label`, `frustrationScore`), `guardrailMeta` (`blocked`, `layer`, `category`), `aiMeta` (`provider`, `model`, `fallbackUsed`, `latencyMs`, `promptTokens`, `completionTokens`), `feedback` (`up` \| `down` \| `null`) | `{ conversationId: 1, createdAt: 1 }` |
@@ -121,6 +121,7 @@ To support **one single `.env` at the repo root** locally while keeping `server/
 ### 5.1 Auth Routes (`/api/auth`)
 - `POST /api/auth/signup` — Create `customer` account, return `accessToken` + `user` + set refresh cookie.
 - `POST /api/auth/login` — Verify `bcrypt` hash, enforce lockout policy, issue `accessToken` + refresh cookie.
+- `POST /api/auth/google` — Verify Google ID token (`google-auth-library`), require `email_verified`, link or create user, claim guest history, issue `accessToken` + refresh cookie.
 - `POST /api/auth/refresh` — Rotate refresh cookie and issue new `accessToken`.
 - `POST /api/auth/logout` — Revoke current refresh token family and clear cookie.
 - `GET /api/auth/me` — *(Protected)* Return authenticated user profile.

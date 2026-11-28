@@ -15,6 +15,18 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+
+  const safeAvatarUrl = (() => {
+    const raw = user?.avatarUrl?.trim();
+    if (!raw || raw === failedAvatarUrl) return null;
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? raw : null;
+    } catch {
+      return null;
+    }
+  })();
 
   const handleLogout = async () => {
     setMobileMenuOpen(false);
@@ -84,7 +96,20 @@ export function Navbar() {
           {!loading && user ? (
             <div className="hidden sm:flex items-center gap-2 border-l border-[var(--border-subtle)] pl-2.5">
               <div className="hidden md:flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <User className="h-3.5 w-3.5 text-[var(--accent)]" />
+                {safeAvatarUrl ? (
+                  <Image
+                    src={safeAvatarUrl}
+                    alt={user.name}
+                    width={24}
+                    height={24}
+                    unoptimized
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatarUrl(safeAvatarUrl)}
+                    className="h-6 w-6 rounded-full border border-[var(--border-subtle)] object-cover"
+                  />
+                ) : (
+                  <User className="h-3.5 w-3.5 text-[var(--accent)]" />
+                )}
                 <span className="max-w-[120px] truncate font-medium">{user.name}</span>
                 <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                   {user.role}
@@ -163,8 +188,24 @@ export function Navbar() {
 
           {!loading && user ? (
             <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 mt-2">
-              <span className="text-xs font-medium text-[var(--text-secondary)]">
-                {user.name} ({user.role})
+              <span className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                {safeAvatarUrl ? (
+                  <Image
+                    src={safeAvatarUrl}
+                    alt={user.name}
+                    width={24}
+                    height={24}
+                    unoptimized
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatarUrl(safeAvatarUrl)}
+                    className="h-6 w-6 rounded-full border border-[var(--border-subtle)] object-cover"
+                  />
+                ) : (
+                  <User className="h-3.5 w-3.5 text-[var(--accent)]" />
+                )}
+                <span>
+                  {user.name} ({user.role})
+                </span>
               </span>
               <button
                 onClick={handleLogout}

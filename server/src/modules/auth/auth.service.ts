@@ -1,13 +1,21 @@
 import bcrypt from 'bcrypt';
+import { OAuth2Client } from 'google-auth-library';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { ConversationModel } from '../../models/Conversation.model.js';
 import { RefreshTokenModel } from '../../models/RefreshToken.model.js';
 import { TicketModel } from '../../models/Ticket.model.js';
-import { UserModel, type IUser, type UserRole } from '../../models/User.model.js';
+import {
+  UserModel,
+  type AuthProvider,
+  type IUser,
+  type UserRole,
+} from '../../models/User.model.js';
 import { randomId, sha256 } from '../../utils/crypto.js';
 import { AppError } from '../../utils/errors.js';
 import { logger } from '../../utils/logger.js';
+
+const googleOAuthClient = env.GOOGLE_CLIENT_ID ? new OAuth2Client(env.GOOGLE_CLIENT_ID) : null;
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
@@ -26,6 +34,8 @@ export interface AuthUserDto {
   name: string;
   email: string;
   role: UserRole;
+  authProvider?: AuthProvider;
+  avatarUrl?: string | null;
   createdAt: Date;
 }
 
@@ -41,6 +51,8 @@ function toUserDto(user: IUser): AuthUserDto {
     name: user.name,
     email: user.email,
     role: user.role,
+    authProvider: user.authProvider,
+    avatarUrl: user.avatarUrl ?? null,
     createdAt: user.createdAt,
   };
 }
@@ -115,7 +127,7 @@ export async function loginUser(
   meta: { userAgent: string; ip: string },
 ): Promise<TokenPairResult> {
   const user = await UserModel.findOne({ email: input.email }).select('+passwordHash');
-  if (!user) {
+  if (!user || !user.passwordHash) {
     // Perform dummy bcrypt compare to mitigate email enumeration timing side-channels
     await bcrypt.compare(input.password, DUMMY_BCRYPT_HASH);
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
@@ -150,6 +162,103 @@ export async function loginUser(
     { _id: user._id },
     { $set: { failedLoginAttempts: 0, lockUntil: null, lastLoginAt: new Date() } },
   );
+
+  if (input.guestSessionId) {
+    await claimGuestConversations(String(user._id), input.guestSessionId);
+  }
+
+  return issueSessionTokens(user, meta);
+}
+
+export interface VerifiedGoogleProfile {
+  googleId: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export async function verifyGoogleCredential(credential: string): Promise<VerifiedGoogleProfile> {
+  if (!env.GOOGLE_CLIENT_ID || !googleOAuthClient) {
+    throw new AppError(
+      503,
+      'GOOGLE_SSO_NOT_CONFIGURED',
+      'Google Sign-In is not configured on this server',
+    );
+  }
+
+  let payload;
+  try {
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken: credential,
+      audience: env.GOOGLE_CLIENT_ID,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    throw new AppError(401, 'INVALID_GOOGLE_TOKEN', 'Invalid or expired Google Sign-In token');
+  }
+
+  if (!payload || !payload.sub || !payload.email) {
+    throw new AppError(401, 'INVALID_GOOGLE_TOKEN', 'Google token is missing profile details');
+  }
+  if (!payload.email_verified) {
+    throw new AppError(
+      401,
+      'GOOGLE_EMAIL_UNVERIFIED',
+      'Your Google email address must be verified before signing in',
+    );
+  }
+
+  const rawPicture = payload.picture?.trim();
+  const avatarUrl =
+    rawPicture && /^https:\/\//i.test(rawPicture) ? rawPicture.slice(0, 500) : null;
+
+  const rawName = (payload.name || payload.email.split('@')[0] || 'ViralLens User').trim();
+  return {
+    googleId: payload.sub,
+    email: payload.email.toLowerCase().trim(),
+    name: rawName.length >= 2 ? rawName.slice(0, 80) : 'ViralLens User',
+    avatarUrl,
+  };
+}
+
+export async function loginWithGoogle(
+  input: { credential: string; guestSessionId?: string },
+  meta: { userAgent: string; ip: string },
+  verifyFn: (token: string) => Promise<VerifiedGoogleProfile> = verifyGoogleCredential,
+): Promise<TokenPairResult> {
+  const profile = await verifyFn(input.credential);
+
+  let user = await UserModel.findOne({
+    $or: [{ googleId: profile.googleId }, { email: profile.email }],
+  }).select('+passwordHash');
+
+  if (user) {
+    if (user.lockUntil && user.lockUntil.getTime() > Date.now()) {
+      const minutesLeft = Math.ceil((user.lockUntil.getTime() - Date.now()) / 60000);
+      throw new AppError(
+        423,
+        'ACCOUNT_LOCKED',
+        `Account temporarily locked due to failed logins. Try again in ${minutesLeft} minute(s).`,
+      );
+    }
+
+    user.googleId = profile.googleId;
+    user.authProvider = user.passwordHash ? 'both' : 'google';
+    if (profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
+    user.lastLoginAt = new Date();
+    await user.save();
+  } else {
+    user = await UserModel.create({
+      name: profile.name,
+      email: profile.email,
+      passwordHash: null,
+      googleId: profile.googleId,
+      authProvider: 'google',
+      avatarUrl: profile.avatarUrl,
+      role: 'customer',
+      lastLoginAt: new Date(),
+    });
+  }
 
   if (input.guestSessionId) {
     await claimGuestConversations(String(user._id), input.guestSessionId);

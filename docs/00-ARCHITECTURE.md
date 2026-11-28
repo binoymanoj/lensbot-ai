@@ -200,6 +200,8 @@ A single `.env` file lives at the repository root (`.env.example` committed to G
 | `ALLOWED_ORIGINS` | `[server]` | Yes | `http://localhost:3000` | Comma-separated CORS allowlist (include Vercel preview/prod URLs) |
 | `NEXT_PUBLIC_API_URL` | `[client]` | Yes | `http://localhost:8000/api` | Public base URL of the Node.js backend API |
 | `NEXT_PUBLIC_APP_NAME` | `[client]` | No | `ViralLens Support` | Branded UI title |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `[client]` | No | `` | Optional Google Identity Services OAuth Web Client ID |
+| `GOOGLE_CLIENT_ID` | `[server]` | No | `` | Matching Google OAuth Web Client ID for ID token verification |
 | `MONGODB_URI` | `[server]` | Yes | `mongodb://mongo:27017/lensbot` (Docker) / Atlas URI | MongoDB connection string |
 | `QDRANT_URL` | `[server]` | Yes | `http://qdrant:6333` (Docker) / Cloud URL | Qdrant cluster URL |
 | `QDRANT_API_KEY` | `[server]` | Prod | `` (empty locally) | Qdrant Cloud API key |

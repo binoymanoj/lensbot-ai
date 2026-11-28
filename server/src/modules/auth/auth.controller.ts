@@ -5,6 +5,7 @@ import {
   claimGuestConversations,
   getUserProfile,
   loginUser,
+  loginWithGoogle,
   logoutSession,
   rotateRefreshToken,
   signupUser,
@@ -43,6 +44,15 @@ export async function handleSignup(req: Request, res: Response): Promise<void> {
 
 export async function handleLogin(req: Request, res: Response): Promise<void> {
   const result = await loginUser(req.body, getRequestMeta(req));
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+  res.status(200).json({
+    user: result.user,
+    accessToken: result.accessToken,
+  });
+}
+
+export async function handleGoogleLogin(req: Request, res: Response): Promise<void> {
+  const result = await loginWithGoogle(req.body, getRequestMeta(req));
   res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
   res.status(200).json({
     user: result.user,
