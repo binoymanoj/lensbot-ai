@@ -14,7 +14,7 @@ Domain-scoped AI customer support platform for **[ViralLens](https://virallens.c
 ### Customer Support Chat
 
 #### Welcome Screen & ViralLens Prompt Starters
-Clean support chat workspace with guest mode, collapsible/resizable history sidebar, prompt starters, and 6 persisted light/dark themes.
+Clean support chat workspace with guest mode, collapsible/resizable history sidebar, and prompt starters.
 
 ![ViralLens Customer Support Welcome](./docs/screenshots/01-chatbot-welcome.png)
 
@@ -28,14 +28,9 @@ Frustrated or urgent messages automatically create a **High Priority** human sup
 
 ![Auto High-Priority Ticket Escalation](./docs/screenshots/03-chatbot-priority-escalation.png)
 
-#### Light & Dark Theme Switcher
-Switch seamlessly between dark themes (*Midnight Indigo*, *Ocean Graphite*, *Obsidian Mono*) and light themes (*Crisp Daylight*, *Sage Paper*, *Warm Sand*).
-
-![Theme Switcher and Crisp Daylight Mode](./docs/screenshots/04-chatbot-themes.png)
-
 ---
 
-### Admin & Human Agent Portal (`/admin`)
+### Admin Portal (`/admin`)
 
 #### Operations & AI Analytics
 Real-time operational metrics covering 30-day turns, Groq vs. OpenRouter fallback rates, guardrail blocks, auto-escalations, token usage, average latency, Qdrant KB coverage, and feedback ratings.

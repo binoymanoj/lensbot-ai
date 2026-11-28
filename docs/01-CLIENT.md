@@ -41,8 +41,8 @@ client/
     ├── app/
     │   ├── favicon.ico         # Official ViralLens favicon
     │   ├── apple-icon.png      # Official ViralLens Apple touch icon
-    │   ├── layout.tsx          # Root layout, ThemeProvider, AuthProvider, Navbar
-    │   ├── globals.css         # Tailwind v4 + 6 dark/light theme CSS variables
+    │   ├── layout.tsx          # Root layout, AuthProvider, Navbar
+    │   ├── globals.css         # Tailwind v4 + CSS color variables
     │   ├── page.tsx            # Landing + instant ViralLens Support Chat workspace
     │   ├── login/page.tsx      # Email/password login + guest history claim
     │   ├── signup/page.tsx     # Registration with live password-strength checklist
@@ -58,15 +58,13 @@ client/
     │       ├── traces/page.tsx # Admin-only LLM Tracing, Token Usage & RAG Inspector
     │       └── ai-config/page.tsx # Live LLM, RAG & Guardrail configuration UI
     ├── components/
-    │   ├── Navbar.tsx          # Responsive top navigation + mobile drawer + ThemeSelector
-    │   ├── ThemeSelector.tsx   # Quick Light/Dark toggle + 6-theme color picker
+    │   ├── Navbar.tsx          # Responsive top navigation + mobile drawer
     │   └── chat/
     │       ├── ChatWorkspace.tsx   # Collapsible/resizable sidebar, wide-mode toggle, SSE chat
     │       ├── MessageBubble.tsx   # Markdown rendering, safe citation links, feedback
     │       └── EscalateDialog.tsx  # One-click human handoff modal
     ├── context/
-    │   ├── AuthContext.tsx     # In-memory accessToken, user profile, silent refresh, logout
-    │   └── ThemeContext.tsx    # Persisted light/dark & 6 color themes (localStorage)
+    │   └── AuthContext.tsx     # In-memory accessToken, user profile, silent refresh, logout
     ├── hooks/
     │   └── useChatStream.ts    # Fetch-based SSE ReadableStream parser + AbortController
     ├── lib/
@@ -86,8 +84,6 @@ client/
 - **Responsive Mobile & Adjustable Desktop Layout**:
   - Uses `100dvh` height and `safe-area-inset-bottom` padding on mobile, with a slide-out conversation drawer and mobile menu.
   - On desktop, the conversation sidebar is **collapsible** and **drag-resizable** (`220px`–`440px`), and the chat reading column toggles between Standard and Wide mode—all persisted in `localStorage`.
-- **Light & Dark Theme System (`ThemeContext.tsx` + `ThemeSelector.tsx`)**:
-  - 6 persisted color themes across dark (*Midnight Indigo*, *Ocean Graphite*, *Obsidian Mono*) and light (*Crisp Daylight*, *Sage Paper*, *Warm Sand*).
 - **Prompt Starters**: Curated quick questions tailored to ViralLens (AI & custom software, Clinics AI booking & ABA $5k pilot, GEO pricing, offices & careers).
 - **Real-Time Streaming UI (`useChatStream.ts`)**:
   - Uses native `fetch()` with `ReadableStream` (allowing `POST` payloads, `Authorization` headers, and `x-guest-session-id` headers).
@@ -105,7 +101,7 @@ client/
 ### 3.3 Customer Ticket Tracking (`/tickets`)
 - Lists escalated conversations/tickets with status badges (`Open`, `In Progress`, `Resolved`), timestamps, and replies from ViralLens human agents.
 
-### 3.4 Admin & Agent Portal (`/admin/*`)
+### 3.4 Admin Portal (`/admin/*`)
 Protected by `<RoleGate allowed={['admin', 'agent']}>`:
 1. **`/admin` (Analytics)**:
    - Total conversations & messages, active escalated tickets, Groq vs. OpenRouter fallback percentage, guardrail block breakdown (prompt injection vs. out-of-scope), positive vs. negative feedback ratio.
