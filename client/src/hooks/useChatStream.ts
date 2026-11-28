@@ -5,13 +5,21 @@ import { getAccessToken, getOrCreateGuestSessionId, refreshAccessToken } from '@
 import { clientEnv } from '@/lib/env';
 import type { Citation } from '@/types/api';
 
+export interface AutoEscalatedTicketNotice {
+  ticketId: string;
+  priority: string;
+  subject: string;
+}
+
 export interface StreamState {
   isStreaming: boolean;
   isWakingServer: boolean;
   streamingText: string;
   citations: Citation[];
+  followUps: string[];
   guardrailNotice: { blocked: boolean; layer: string; category: string; message: string } | null;
   escalateSuggested: string | null;
+  autoEscalated: AutoEscalatedTicketNotice | null;
   meta: { conversationId?: string; provider?: string; model?: string; fallbackUsed?: boolean };
 }
 
@@ -22,8 +30,10 @@ export function useChatStream() {
     isWakingServer: false,
     streamingText: '',
     citations: [],
+    followUps: [],
     guardrailNotice: null,
     escalateSuggested: null,
+    autoEscalated: null,
     meta: {},
   });
 
@@ -36,6 +46,7 @@ export function useChatStream() {
       params: { conversationId?: string; message: string },
       onComplete: (conversationId?: string) => Promise<void> | void,
       onError: (message: string) => void,
+      onAutoEscalated?: (notice: AutoEscalatedTicketNotice) => void,
     ) => {
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -46,8 +57,10 @@ export function useChatStream() {
         isWakingServer: false,
         streamingText: '',
         citations: [],
+        followUps: [],
         guardrailNotice: null,
         escalateSuggested: null,
+        autoEscalated: null,
         meta: { conversationId: params.conversationId },
       });
 
@@ -160,6 +173,25 @@ export function useChatStream() {
               setState((prev) => ({
                 ...prev,
                 escalateSuggested: String(payload.reason ?? 'Human support recommended'),
+              }));
+            } else if (eventName === 'auto_escalated') {
+              const notice: AutoEscalatedTicketNotice = {
+                ticketId: String(payload.ticketId ?? ''),
+                priority: String(payload.priority ?? 'high'),
+                subject: String(payload.subject ?? 'Priority Support'),
+              };
+              setState((prev) => ({
+                ...prev,
+                autoEscalated: notice,
+              }));
+              onAutoEscalated?.(notice);
+            } else if (eventName === 'followups') {
+              const rawFollowUps = Array.isArray(payload.followUps)
+                ? payload.followUps.map((q) => String(q)).filter(Boolean)
+                : [];
+              setState((prev) => ({
+                ...prev,
+                followUps: rawFollowUps,
               }));
             } else if (eventName === 'error') {
               onError(String(payload.message ?? 'Streaming error'));

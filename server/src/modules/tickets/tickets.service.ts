@@ -55,17 +55,123 @@ export async function escalateConversationToTicket(
   return ticket;
 }
 
+export async function autoEscalateFrustratedConversation(input: {
+  conversationId: string;
+  userId?: string | null;
+  guestSessionId?: string | null;
+  subject: string;
+  reason: string;
+  sentiment: string;
+  frustrationScore: number;
+  aiSummary: string;
+}) {
+  const existingOpen = await TicketModel.findOne({
+    conversationId: input.conversationId,
+    status: { $in: ['open', 'in_progress'] },
+  });
+
+  if (existingOpen) {
+    let changed = false;
+    if (existingOpen.priority !== 'high') {
+      existingOpen.priority = 'high';
+      changed = true;
+    }
+    if (!existingOpen.autoEscalated) {
+      existingOpen.autoEscalated = true;
+      changed = true;
+    }
+    if (input.frustrationScore > (existingOpen.frustrationScore ?? 0)) {
+      existingOpen.frustrationScore = input.frustrationScore;
+      existingOpen.sentiment = input.sentiment;
+      changed = true;
+    }
+    if (input.aiSummary && !existingOpen.aiSummary) {
+      existingOpen.aiSummary = input.aiSummary;
+      changed = true;
+    }
+    if (changed) {
+      await existingOpen.save();
+    }
+    return { ticket: existingOpen, newlyCreated: false };
+  }
+
+  const ticket = await TicketModel.create({
+    conversationId: input.conversationId,
+    userId: input.userId ?? null,
+    guestSessionId: input.userId ? null : input.guestSessionId ?? null,
+    subject: input.subject.slice(0, 180),
+    reason: input.reason.slice(0, 1000),
+    priority: 'high',
+    status: 'open',
+    autoEscalated: true,
+    sentiment: input.sentiment,
+    frustrationScore: input.frustrationScore,
+    aiSummary: input.aiSummary.slice(0, 1000),
+  });
+
+  await ConversationModel.updateOne(
+    { _id: input.conversationId },
+    { $set: { status: 'escalated' } },
+  );
+
+  await AnalyticsEventModel.create({
+    eventType: 'escalation',
+    metadata: {
+      ticketId: String(ticket._id),
+      priority: 'high',
+      autoEscalated: true,
+      sentiment: input.sentiment,
+      frustrationScore: input.frustrationScore,
+    },
+  });
+
+  return { ticket, newlyCreated: true };
+}
+
+export async function updateTicketGuestEmail(
+  ticketId: string,
+  authReq: RequestWithAuth,
+  guestEmail: string,
+) {
+  const ownerFilter = authReq.user
+    ? { userId: authReq.user.id }
+    : { guestSessionId: authReq.guestSessionId! };
+
+  const ticket = await TicketModel.findOne({ _id: ticketId, ...ownerFilter });
+  if (!ticket) {
+    throw new AppError(404, 'TICKET_NOT_FOUND', 'Ticket not found');
+  }
+
+  ticket.guestEmail = guestEmail;
+  await ticket.save();
+  return ticket;
+}
+
 export async function listMyTickets(userId: string) {
   return TicketModel.find({ userId }).sort({ createdAt: -1 }).lean();
 }
 
+const PRIORITY_RANK: Record<TicketPriority, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
 export async function listAllTicketsAdmin(statusFilter?: TicketStatus) {
   const filter = statusFilter ? { status: statusFilter } : {};
-  return TicketModel.find(filter)
+  const tickets = await TicketModel.find(filter)
     .populate('userId', 'name email')
     .populate('assignedTo', 'name email')
     .sort({ createdAt: -1 })
     .lean();
+
+  return tickets.sort((a, b) => {
+    const rankDiff =
+      (PRIORITY_RANK[a.priority as TicketPriority] ?? 1) -
+      (PRIORITY_RANK[b.priority as TicketPriority] ?? 1);
+    if (rankDiff !== 0) return rankDiff;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 }
 
 export async function getAdminTicketDetail(ticketId: string) {

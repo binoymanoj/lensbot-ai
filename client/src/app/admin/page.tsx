@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BookCheck,
+  Coins,
   Headphones,
   Loader2,
   MessageSquare,
@@ -66,11 +68,25 @@ export default function AdminAnalyticsPage() {
       color: 'text-emerald-500',
     },
     {
+      label: 'Auto-Escalated (30d)',
+      value: analytics.autoEscalations30d,
+      sub: `${analytics.frustratedTurns30d} frustrated turns detected`,
+      icon: AlertTriangle,
+      color: 'text-rose-500',
+    },
+    {
       label: 'Indexed KB Documents',
       value: `${analytics.indexedKbDocs} / ${analytics.totalKbDocs}`,
       sub: 'Synced to Qdrant vector index',
       icon: BookCheck,
       color: 'text-violet-500',
+    },
+    {
+      label: 'Traced Tokens (30d)',
+      value: (analytics.totalTokens30d ?? 0).toLocaleString(),
+      sub: `Avg latency: ${analytics.avgLatencyMs30d ?? 0}ms (${analytics.tracedTurns30d ?? 0} traces)`,
+      icon: Coins,
+      color: 'text-indigo-400',
     },
     {
       label: 'User Feedback',

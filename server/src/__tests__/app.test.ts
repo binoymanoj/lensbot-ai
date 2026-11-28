@@ -63,6 +63,33 @@ describe('Express App Security & Route Contracts', () => {
     expect(bad.success).toBe(false);
   });
 
+  it('rejects unauthenticated PATCH /api/tickets/:id/guest-email without session', async () => {
+    const res = await request(app)
+      .patch('/api/tickets/507f1f77bcf86cd799439011/guest-email')
+      .send({ guestEmail: 'guest@example.com' });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('SESSION_REQUIRED');
+  });
+
+  it('validates ticket id and guestEmail on PATCH /api/tickets/:id/guest-email', async () => {
+    const res = await request(app)
+      .patch('/api/tickets/not-a-valid-id/guest-email')
+      .set('x-guest-session-id', 'guest_1234567890abcdef')
+      .send({ guestEmail: 'not-an-email' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('requires authentication on /api/admin/traces and /api/admin/traces/:id', async () => {
+    const listRes = await request(app).get('/api/admin/traces');
+    expect(listRes.status).toBe(401);
+    expect(listRes.body.error.code).toBe('UNAUTHORIZED');
+
+    const detailRes = await request(app).get('/api/admin/traces/507f1f77bcf86cd799439011');
+    expect(detailRes.status).toBe(401);
+    expect(detailRes.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('returns 404 JSON for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
     expect(res.status).toBe(404);

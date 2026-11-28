@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,41 +17,55 @@ import {
   Square,
   Trash2,
   X,
-} from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
-import { useChatStream } from '@/hooks/useChatStream';
-import { apiFetch, getOrCreateGuestSessionId } from '@/lib/api';
-import type { ChatMessage, ConversationSummary } from '@/types/api';
-import { cn, formatRelativeDate } from '@/lib/utils';
-import { EscalateDialog } from './EscalateDialog';
-import { CitationChips, MessageBubble } from './MessageBubble';
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import {
+  useChatStream,
+  type AutoEscalatedTicketNotice,
+} from "@/hooks/useChatStream";
+import { apiFetch, getOrCreateGuestSessionId } from "@/lib/api";
+import type { ChatMessage, ConversationSummary } from "@/types/api";
+import { cn, formatRelativeDate } from "@/lib/utils";
+import { EscalateDialog } from "./EscalateDialog";
+import { CitationChips, MessageBubble } from "./MessageBubble";
 
 const PROMPT_STARTERS = [
-  'What AI & custom software solutions does ViralLens build?',
-  'Tell me about ViralLens Clinics AI booking & the $5k ABA Growth Pilot.',
-  'How does ViralLens GEO (Generative Engine Optimization) work and what does it cost?',
-  'Where are ViralLens offices located and what engineering roles are open?',
+  "What AI & custom software solutions does ViralLens build?",
+  "Tell me about ViralLens Clinics AI booking & the $5k ABA Growth Pilot.",
+  "How does ViralLens GEO (Generative Engine Optimization) work and what does it cost?",
+  "Where are ViralLens offices located and what engineering roles are open?",
 ];
 
-const SIDEBAR_WIDTH_KEY = 'lensbot_sidebar_width';
-const SIDEBAR_COLLAPSED_KEY = 'lensbot_sidebar_collapsed';
-const CHAT_WIDE_KEY = 'lensbot_chat_wide';
+const SIDEBAR_WIDTH_KEY = "lensbot_sidebar_width";
+const SIDEBAR_COLLAPSED_KEY = "lensbot_sidebar_collapsed";
+const CHAT_WIDE_KEY = "lensbot_chat_wide";
 const MIN_SIDEBAR_WIDTH = 220;
 const MAX_SIDEBAR_WIDTH = 440;
 const DEFAULT_SIDEBAR_WIDTH = 288;
 
-export function ChatWorkspace({ initialConversationId }: { initialConversationId?: string }) {
+export function ChatWorkspace({
+  initialConversationId,
+}: {
+  initialConversationId?: string;
+}) {
   const { user, loading: authLoading } = useAuth();
   const { streamState, sendMessageStream, stopStream } = useChatStream();
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [activeConvId, setActiveConvId] = useState<string | null>(initialConversationId ?? null);
+  const [activeConvId, setActiveConvId] = useState<string | null>(
+    initialConversationId ?? null,
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [input, setInput] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [escalatedBanner, setEscalatedBanner] = useState(false);
+  const [autoEscalatedTicket, setAutoEscalatedTicket] =
+    useState<AutoEscalatedTicketNotice | null>(null);
+  const [guestTicketEmail, setGuestTicketEmail] = useState("");
+  const [guestEmailSaving, setGuestEmailSaving] = useState(false);
+  const [guestEmailSaved, setGuestEmailSaved] = useState(false);
 
   // Persisted desktop layout preferences
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
@@ -65,11 +79,16 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
   // Hydrate persisted UI layout settings
   useEffect(() => {
     const savedWidth = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
-    const savedCollapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
-    const savedWide = localStorage.getItem(CHAT_WIDE_KEY) === 'true';
+    const savedCollapsed =
+      localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+    const savedWide = localStorage.getItem(CHAT_WIDE_KEY) === "true";
 
     queueMicrotask(() => {
-      if (!Number.isNaN(savedWidth) && savedWidth >= MIN_SIDEBAR_WIDTH && savedWidth <= MAX_SIDEBAR_WIDTH) {
+      if (
+        !Number.isNaN(savedWidth) &&
+        savedWidth >= MIN_SIDEBAR_WIDTH &&
+        savedWidth <= MAX_SIDEBAR_WIDTH
+      ) {
         setSidebarWidth(savedWidth);
       }
       setSidebarCollapsed(savedCollapsed);
@@ -82,7 +101,10 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
     if (!isResizing) return;
 
     const handleMove = (e: MouseEvent) => {
-      const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, e.clientX));
+      const clamped = Math.min(
+        MAX_SIDEBAR_WIDTH,
+        Math.max(MIN_SIDEBAR_WIDTH, e.clientX),
+      );
       setSidebarWidth(clamped);
     };
 
@@ -91,16 +113,16 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
       localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
     };
 
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleUp);
 
     return () => {
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleUp);
     };
   }, [isResizing, sidebarWidth]);
 
@@ -123,9 +145,12 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
   const loadHistory = useCallback(async () => {
     try {
       if (!user) getOrCreateGuestSessionId();
-      const data = await apiFetch<{ items: ConversationSummary[] }>('/chat/history', {
-        includeGuest: true,
-      });
+      const data = await apiFetch<{ items: ConversationSummary[] }>(
+        "/chat/history",
+        {
+          includeGuest: true,
+        },
+      );
       setConversations(data.items);
     } catch {
       // Ignore initial empty history load failures cleanly
@@ -138,12 +163,14 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
         conversation: ConversationSummary;
         messages: ChatMessage[];
       }>(`/chat/conversations/${convId}`, { includeGuest: true });
-      setErrorMsg('');
+      setErrorMsg("");
       setActiveConvId(convId);
       setMessages(data.messages);
-      setEscalatedBanner(data.conversation.status === 'escalated');
+      setEscalatedBanner(data.conversation.status === "escalated");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load conversation');
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unable to load conversation",
+      );
     }
   }, []);
 
@@ -152,11 +179,13 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
     let active = true;
     if (!user) getOrCreateGuestSessionId();
 
-    apiFetch<{ items: ConversationSummary[] }>('/chat/history', { includeGuest: true })
+    apiFetch<{ items: ConversationSummary[] }>("/chat/history", {
+      includeGuest: true,
+    })
       .then((data) => {
         if (active) setConversations(data.items);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     if (initialConversationId) {
       apiFetch<{ conversation: ConversationSummary; messages: ChatMessage[] }>(
@@ -167,11 +196,15 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
           if (!active) return;
           setActiveConvId(initialConversationId);
           setMessages(data.messages);
-          setEscalatedBanner(data.conversation.status === 'escalated');
+          setEscalatedBanner(data.conversation.status === "escalated");
         })
         .catch((err) => {
           if (active) {
-            setErrorMsg(err instanceof Error ? err.message : 'Unable to load conversation');
+            setErrorMsg(
+              err instanceof Error
+                ? err.message
+                : "Unable to load conversation",
+            );
           }
         });
     }
@@ -182,38 +215,71 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
   }, [authLoading, initialConversationId, user]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamState.streamingText]);
 
   const handleNewChat = () => {
     setActiveConvId(null);
     setMessages([]);
-    setErrorMsg('');
+    setErrorMsg("");
     setEscalatedBanner(false);
+    setAutoEscalatedTicket(null);
+    setGuestTicketEmail("");
+    setGuestEmailSaved(false);
     setMobileSidebarOpen(false);
+  };
+
+  const handleSaveGuestTicketEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!autoEscalatedTicket || !guestTicketEmail.trim()) return;
+    setGuestEmailSaving(true);
+    try {
+      await apiFetch(`/tickets/${autoEscalatedTicket.ticketId}/guest-email`, {
+        method: "PATCH",
+        includeGuest: true,
+        body: JSON.stringify({ guestEmail: guestTicketEmail.trim() }),
+      });
+      setGuestEmailSaved(true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unable to save contact email",
+      );
+    } finally {
+      setGuestEmailSaving(false);
+    }
   };
 
   const handleDeleteConversation = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      await apiFetch(`/chat/conversations/${id}`, { method: 'DELETE', includeGuest: true });
+      await apiFetch(`/chat/conversations/${id}`, {
+        method: "DELETE",
+        includeGuest: true,
+      });
       setConversations((prev) => prev.filter((c) => c._id !== id));
       if (activeConvId === id) {
         handleNewChat();
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete conversation');
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to delete conversation",
+      );
     }
   };
 
-  const handleFeedback = async (messageId: string, feedback: 'up' | 'down' | null) => {
+  const handleFeedback = async (
+    messageId: string,
+    feedback: "up" | "down" | null,
+  ) => {
     try {
       await apiFetch(`/chat/messages/${messageId}/feedback`, {
-        method: 'PATCH',
+        method: "PATCH",
         includeGuest: true,
         body: JSON.stringify({ feedback }),
       });
-      setMessages((prev) => prev.map((m) => (m._id === messageId ? { ...m, feedback } : m)));
+      setMessages((prev) =>
+        prev.map((m) => (m._id === messageId ? { ...m, feedback } : m)),
+      );
     } catch {
       // Non-blocking feedback update
     }
@@ -223,16 +289,16 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
     const trimmed = (textOverride ?? input).trim();
     if (!trimmed || streamState.isStreaming) return;
 
-    setErrorMsg('');
-    if (!textOverride) setInput('');
+    setErrorMsg("");
+    if (!textOverride) setInput("");
 
     tempSeqRef.current += 1;
     const optimisticUserMsg: ChatMessage = {
       _id: `temp-${tempSeqRef.current}`,
-      conversationId: activeConvId ?? 'pending',
-      role: 'user',
+      conversationId: activeConvId ?? "pending",
+      role: "user",
       content: trimmed,
-      createdAt: '',
+      createdAt: "",
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
@@ -248,17 +314,22 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
       (errText) => {
         setErrorMsg(errText);
       },
+      (notice) => {
+        setAutoEscalatedTicket(notice);
+        setEscalatedBanner(true);
+        setGuestEmailSaved(false);
+      },
     );
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void handleSend();
     }
   };
 
-  const contentWidthClass = wideMode ? 'max-w-5xl' : 'max-w-3xl';
+  const contentWidthClass = wideMode ? "max-w-5xl" : "max-w-3xl";
 
   return (
     <div className="relative flex h-[calc(100dvh-3.75rem)] w-full overflow-hidden bg-[var(--bg-app)]">
@@ -272,11 +343,15 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
 
       {/* Conversation History Sidebar (Mobile Drawer + Resizable/Collapsible Desktop) */}
       <aside
-        style={{ '--desktop-sidebar-w': `${sidebarWidth}px` } as React.CSSProperties}
+        style={
+          { "--desktop-sidebar-w": `${sidebarWidth}px` } as React.CSSProperties
+        }
         className={cn(
-          'fixed inset-y-0 left-0 z-40 mt-15 flex w-[82vw] max-w-[320px] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-transform duration-200 lg:static lg:mt-0 lg:max-w-none lg:shrink-0 lg:transition-none',
-          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-          sidebarCollapsed ? 'lg:hidden' : 'lg:w-[var(--desktop-sidebar-w)]',
+          "fixed inset-y-0 left-0 z-40 mt-15 flex w-[82vw] max-w-[320px] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-transform duration-200 lg:static lg:mt-0 lg:max-w-none lg:shrink-0 lg:transition-none",
+          mobileSidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0",
+          sidebarCollapsed ? "lg:hidden" : "lg:w-[var(--desktop-sidebar-w)]",
         )}
       >
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] p-3">
@@ -308,7 +383,7 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
 
         <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            {user ? 'Your Conversations' : 'Guest Session History'}
+            {user ? "Your Conversations" : "Guest Session History"}
           </p>
           {conversations.length === 0 ? (
             <p className="px-2 py-4 text-xs text-[var(--text-muted)]">
@@ -319,21 +394,24 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
               <div
                 key={conv._id}
                 onClick={() => {
+                  setAutoEscalatedTicket(null);
+                  setGuestTicketEmail("");
+                  setGuestEmailSaved(false);
                   void loadConversation(conv._id);
                   setMobileSidebarOpen(false);
                 }}
                 className={cn(
-                  'group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors',
+                  "group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors",
                   activeConvId === conv._id
-                    ? 'border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]',
+                    ? "border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]",
                 )}
               >
                 <div className="min-w-0 flex-1 pr-2">
                   <p className="truncate font-medium">{conv.title}</p>
                   <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
                     {formatRelativeDate(conv.lastMessageAt)}
-                    {conv.status === 'escalated' ? ' • Escalated' : ''}
+                    {conv.status === "escalated" ? " • Escalated" : ""}
                   </p>
                 </div>
                 <button
@@ -351,15 +429,23 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
 
         {!user && (
           <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5 text-xs text-[var(--text-muted)]">
-            <p className="font-medium text-[var(--text-primary)]">Guest Mode Active</p>
+            <p className="font-medium text-[var(--text-primary)]">
+              Guest Mode Active
+            </p>
             <p className="mt-1 text-[11px] leading-relaxed">
-              <Link href="/signup" className="font-medium text-[var(--accent)] hover:underline">
+              <Link
+                href="/signup"
+                className="font-medium text-[var(--accent)] hover:underline"
+              >
                 Create an account
-              </Link>{' '}
-              or{' '}
-              <Link href="/login" className="font-medium text-[var(--accent)] hover:underline">
+              </Link>{" "}
+              or{" "}
+              <Link
+                href="/login"
+                className="font-medium text-[var(--accent)] hover:underline"
+              >
                 log in
-              </Link>{' '}
+              </Link>{" "}
               to sync your history across devices.
             </p>
           </div>
@@ -375,11 +461,14 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
           onMouseDown={() => setIsResizing(true)}
           onDoubleClick={() => {
             setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-            localStorage.setItem(SIDEBAR_WIDTH_KEY, String(DEFAULT_SIDEBAR_WIDTH));
+            localStorage.setItem(
+              SIDEBAR_WIDTH_KEY,
+              String(DEFAULT_SIDEBAR_WIDTH),
+            );
           }}
           className={cn(
-            'hidden lg:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[var(--accent)]/40 transition-colors',
-            isResizing && 'bg-[var(--accent)]/60',
+            "hidden lg:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[var(--accent)]/40 transition-colors",
+            isResizing && "bg-[var(--accent)]/60",
           )}
         />
       )}
@@ -432,7 +521,7 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
             <button
               type="button"
               onClick={toggleWideMode}
-              title={wideMode ? 'Standard chat width' : 'Wide chat width'}
+              title={wideMode ? "Standard chat width" : "Wide chat width"}
               aria-label="Toggle chat width"
               className="hidden lg:flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
             >
@@ -441,7 +530,7 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
               ) : (
                 <Maximize2 className="h-3.5 w-3.5" />
               )}
-              <span>{wideMode ? 'Standard' : 'Wide'}</span>
+              <span>{wideMode ? "Standard" : "Wide"}</span>
             </button>
 
             {activeConvId && (
@@ -450,29 +539,80 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
                 className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] transition-colors"
               >
                 <Headphones className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline sm:inline">Talk to a Human</span>
+                <span className="hidden xs:inline sm:inline">
+                  Talk to a Human
+                </span>
                 <span className="sm:hidden">Human</span>
               </button>
             )}
           </div>
         </div>
 
-        {escalatedBanner && (
-          <div className="border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500">
-            This conversation has been escalated to ViralLens human support. Specialist replies will
-            appear below.
+        {autoEscalatedTicket ? (
+          <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
+            <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                  High Priority Ticket
+                </span>
+                <span>
+                  We&apos;ve flagged this conversation for urgent review by a
+                  ViralLens human specialist.
+                </span>
+              </div>
+              {!user &&
+                (guestEmailSaved ? (
+                  <span className="text-[11px] font-medium text-emerald-500">
+                    Contact email saved - our specialist will follow up there
+                    too.
+                  </span>
+                ) : (
+                  <form
+                    onSubmit={handleSaveGuestTicketEmail}
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <input
+                      type="email"
+                      required
+                      value={guestTicketEmail}
+                      onChange={(e) => setGuestTicketEmail(e.target.value)}
+                      placeholder="Optional email for updates..."
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={guestEmailSaving || !guestTicketEmail.trim()}
+                      className="rounded-lg bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                    >
+                      {guestEmailSaving ? "Saving..." : "Save"}
+                    </button>
+                  </form>
+                ))}
+            </div>
           </div>
+        ) : (
+          escalatedBanner && (
+            <div className="border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500">
+              This conversation has been escalated to ViralLens human support.
+              Specialist replies will appear below.
+            </div>
+          )
         )}
 
         {/* Messages Feed */}
         <div className="flex-1 overflow-y-auto px-3 py-5 sm:px-6 sm:py-6">
-          <div className={cn('mx-auto space-y-5 transition-all duration-200', contentWidthClass)}>
+          <div
+            className={cn(
+              "mx-auto space-y-5 transition-all duration-200",
+              contentWidthClass,
+            )}
+          >
             {messages.length === 0 && !streamState.isStreaming && (
               <div className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-9 text-center shadow-[var(--shadow-card)]">
                 <div
                   aria-hidden
                   className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full blur-3xl opacity-30"
-                  style={{ background: 'var(--accent)' }}
+                  style={{ background: "var(--accent)" }}
                 />
 
                 <div className="relative">
@@ -483,10 +623,13 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
                     Welcome to ViralLens Customer Support
                   </h1>
                   <p className="mx-auto mt-2.5 max-w-xl text-xs sm:text-sm leading-relaxed text-[var(--text-muted)]">
-                    Ask anything about{' '}
-                    <span className="font-medium text-[var(--text-primary)]">virallens.com</span> —
-                    our AI &amp; Tech Solutions, intelligent automation, Digital Marketing &amp;
-                    Growth, AI Research, Creative Studio, or getting started.
+                    Ask anything about{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      virallens.com
+                    </span>{" "}
+                    - our AI &amp; Tech Solutions, intelligent automation,
+                    Digital Marketing &amp; Growth, AI Research, Creative
+                    Studio, or getting started.
                   </p>
 
                   <div className="mt-6 grid gap-2.5 sm:grid-cols-2 text-left">
@@ -505,9 +648,26 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
               </div>
             )}
 
-            {messages.map((msg) => (
-              <MessageBubble key={msg._id} message={msg} onFeedback={handleFeedback} />
-            ))}
+            {(() => {
+              let lastAssistantIdx = -1;
+              for (let i = messages.length - 1; i >= 0; i -= 1) {
+                if (messages[i]?.role === "assistant") {
+                  lastAssistantIdx = i;
+                  break;
+                }
+              }
+              return messages.map((msg, idx) => (
+                <MessageBubble
+                  key={msg._id}
+                  message={msg}
+                  onFeedback={handleFeedback}
+                  isLatestAssistant={
+                    idx === lastAssistantIdx && !streamState.isStreaming
+                  }
+                  onSelectFollowUp={(q) => void handleSend(q)}
+                />
+              ));
+            })()}
 
             {/* Active Streaming Bubble */}
             {streamState.isStreaming && (
@@ -522,12 +682,12 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
                 {streamState.streamingText ? (
                   <MessageBubble
                     message={{
-                      _id: 'streaming-live',
-                      conversationId: activeConvId ?? 'pending',
-                      role: 'assistant',
+                      _id: "streaming-live",
+                      conversationId: activeConvId ?? "pending",
+                      role: "assistant",
                       content: streamState.streamingText,
                       citations: streamState.citations,
-                      createdAt: '',
+                      createdAt: "",
                     }}
                   />
                 ) : (
@@ -573,7 +733,12 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
 
         {/* Composer */}
         <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6 sm:py-4">
-          <div className={cn('mx-auto flex items-end gap-2 transition-all duration-200', contentWidthClass)}>
+          <div
+            className={cn(
+              "mx-auto flex items-end gap-2 transition-all duration-200",
+              contentWidthClass,
+            )}
+          >
             <textarea
               rows={1}
               value={input}
@@ -601,8 +766,14 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
               </button>
             )}
           </div>
-          <p className={cn('mx-auto mt-1.5 text-center text-[10px] text-[var(--text-muted)]', contentWidthClass)}>
-            ViralLens Customer Support • Answers are grounded in official ViralLens documentation
+          <p
+            className={cn(
+              "mx-auto mt-1.5 text-center text-[10px] text-[var(--text-muted)]",
+              contentWidthClass,
+            )}
+          >
+            ViralLens Customer Support • Answers are grounded in official
+            ViralLens documentation
           </p>
         </div>
       </main>

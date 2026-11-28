@@ -11,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sliders,
+  Workflow,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navItems = [
     { href: '/admin', label: 'Analytics', icon: BarChart3, roles: ['admin', 'agent'] },
     { href: '/admin/tickets', label: 'Ticket Inbox', icon: Headphones, roles: ['admin', 'agent'] },
+    { href: '/admin/traces', label: 'LLM Traces', icon: Workflow, roles: ['admin'] },
     { href: '/admin/kb', label: 'Knowledge Base', icon: BookOpen, roles: ['admin'] },
     { href: '/admin/ai-config', label: 'AI & Guardrails', icon: Sliders, roles: ['admin'] },
   ].filter((item) => item.roles.includes(user.role));

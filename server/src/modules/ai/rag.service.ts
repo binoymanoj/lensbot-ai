@@ -8,6 +8,7 @@ import { embedTexts } from './embeddings.service.js';
 
 export interface RetrievedChunk extends ICitation {
   text: string;
+  chunkIndex?: number;
 }
 
 const CHUNK_CHAR_TARGET = 1600;
@@ -117,8 +118,9 @@ export async function retrieveContext(
   query: string,
   topK: number,
   scoreThreshold: number,
-): Promise<{ chunks: RetrievedChunk[]; mode: 'qdrant' | 'mongo_text' | 'none' }> {
-  // 1. Primary: Vector search in Qdrant via HF Router embeddings
+): Promise<{ chunks: RetrievedChunk[]; mode: 'qdrant' | 'mongo_text' | 'none'; latencyMs: number }> {
+  const startedAt = Date.now();
+  // 1. Primary: Vector search in Qdrant via HF/OpenRouter embeddings
   try {
     const embedded = await embedTexts([query]);
     if (embedded && embedded.vectors[0]) {
@@ -146,6 +148,8 @@ export async function retrieveContext(
           category: String(payload.category ?? 'company'),
           sourceUrl: String(payload.sourceUrl ?? 'https://virallens.com'),
           score: Number(hit.score.toFixed(4)),
+          chunkIndex:
+            typeof payload.chunkIndex === 'number' ? payload.chunkIndex : undefined,
           text: String(payload.text ?? ''),
         });
 
@@ -153,7 +157,7 @@ export async function retrieveContext(
       }
 
       if (diverseChunks.length > 0) {
-        return { chunks: diverseChunks, mode: 'qdrant' };
+        return { chunks: diverseChunks, mode: 'qdrant', latencyMs: Date.now() - startedAt };
       }
     }
   } catch (err) {
@@ -179,11 +183,11 @@ export async function retrieveContext(
         score: 0.5,
         text: d.content.slice(0, 1800),
       }));
-      return { chunks, mode: 'mongo_text' };
+      return { chunks, mode: 'mongo_text', latencyMs: Date.now() - startedAt };
     }
   } catch (err) {
     logger.warn({ err }, 'MongoDB text fallback search failed');
   }
 
-  return { chunks: [], mode: 'none' };
+  return { chunks: [], mode: 'none', latencyMs: Date.now() - startedAt };
 }

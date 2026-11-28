@@ -9,6 +9,13 @@ export interface ChatMessageParam {
   content: string;
 }
 
+export interface TokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimated: boolean;
+}
+
 export interface StreamChunkEvent {
   type: 'delta' | 'done';
   text?: string;
@@ -17,6 +24,42 @@ export interface StreamChunkEvent {
   fallbackUsed: boolean;
   promptTokens?: number;
   completionTokens?: number;
+  usageEstimated?: boolean;
+}
+
+export function estimateTokensFromText(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return Math.max(1, Math.ceil(trimmed.length / 4));
+}
+
+export function estimateMessagesTokens(messages: ChatMessageParam[]): number {
+  return messages.reduce((sum, m) => sum + estimateTokensFromText(m.content) + 4, 0);
+}
+
+function buildUsage(
+  rawUsage: { prompt_tokens?: number | null; completion_tokens?: number | null; total_tokens?: number | null } | null | undefined,
+  messages: ChatMessageParam[],
+  completionText: string,
+): TokenUsage {
+  if (
+    rawUsage &&
+    typeof rawUsage.prompt_tokens === 'number' &&
+    typeof rawUsage.completion_tokens === 'number'
+  ) {
+    const promptTokens = rawUsage.prompt_tokens;
+    const completionTokens = rawUsage.completion_tokens;
+    const totalTokens = rawUsage.total_tokens ?? promptTokens + completionTokens;
+    return { promptTokens, completionTokens, totalTokens, estimated: false };
+  }
+  const promptTokens = estimateMessagesTokens(messages);
+  const completionTokens = estimateTokensFromText(completionText);
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: promptTokens + completionTokens,
+    estimated: true,
+  };
 }
 
 const groqClient = env.GROQ_API_KEY ? new Groq({ apiKey: env.GROQ_API_KEY }) : null;
@@ -78,6 +121,7 @@ export async function generateCompletion(options: {
   provider: 'groq' | 'openrouter';
   model: string;
   fallbackUsed: boolean;
+  usage: TokenUsage;
 }> {
   ensureAnyLlmConfigured();
 
@@ -95,7 +139,13 @@ export async function generateCompletion(options: {
       );
       recordGroqSuccess();
       const content = response.choices[0]?.message?.content ?? '';
-      return { content, provider: 'groq', model: options.groqModel, fallbackUsed: false };
+      return {
+        content,
+        provider: 'groq',
+        model: options.groqModel,
+        fallbackUsed: false,
+        usage: buildUsage(response.usage, options.messages, content),
+      };
     } catch (err) {
       recordGroqFailure(err);
       logger.warn({ err, model: options.groqModel }, 'Groq completion failed; trying OpenRouter');
@@ -116,7 +166,13 @@ export async function generateCompletion(options: {
           { timeout: 15000 },
         );
         const content = response.choices[0]?.message?.content ?? '';
-        return { content, provider: 'openrouter', model, fallbackUsed: true };
+        return {
+          content,
+          provider: 'openrouter',
+          model,
+          fallbackUsed: true,
+          usage: buildUsage(response.usage, options.messages, content),
+        };
       } catch (err) {
         logger.warn({ err, model }, 'OpenRouter completion attempt failed');
       }
@@ -138,6 +194,10 @@ export async function* streamChatCompletion(options: {
 
   if (isGroqAvailable() && groqClient) {
     let emittedAny = false;
+    let assembled = '';
+    let reportedUsage:
+      | { prompt_tokens?: number | null; completion_tokens?: number | null; total_tokens?: number | null }
+      | undefined;
     try {
       const stream = await groqClient.chat.completions.create(
         {
@@ -151,9 +211,20 @@ export async function* streamChatCompletion(options: {
       );
 
       for await (const chunk of stream) {
+        const chunkWithUsage = chunk as unknown as {
+          usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+          x_groq?: { usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
+        };
+        if (chunkWithUsage.x_groq?.usage) {
+          reportedUsage = chunkWithUsage.x_groq.usage;
+        } else if (chunkWithUsage.usage) {
+          reportedUsage = chunkWithUsage.usage;
+        }
+
         const delta = chunk.choices[0]?.delta?.content;
         if (delta) {
           emittedAny = true;
+          assembled += delta;
           yield {
             type: 'delta',
             text: delta,
@@ -165,11 +236,15 @@ export async function* streamChatCompletion(options: {
       }
 
       recordGroqSuccess();
+      const usage = buildUsage(reportedUsage, options.messages, assembled);
       yield {
         type: 'done',
         provider: 'groq',
         model: options.groqModel,
         fallbackUsed: false,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        usageEstimated: usage.estimated,
       };
       return;
     } catch (err) {
@@ -188,6 +263,10 @@ export async function* streamChatCompletion(options: {
   if (openRouterClient) {
     for (const model of options.openRouterModels) {
       let emittedAny = false;
+      let assembled = '';
+      let reportedUsage:
+        | { prompt_tokens?: number | null; completion_tokens?: number | null; total_tokens?: number | null }
+        | undefined;
       try {
         const stream = await openRouterClient.chat.completions.create(
           {
@@ -196,14 +275,19 @@ export async function* streamChatCompletion(options: {
             temperature: options.temperature ?? 0.2,
             max_tokens: options.maxTokens ?? 1024,
             stream: true,
+            stream_options: { include_usage: true },
           },
           { timeout: 18000, signal: options.signal },
         );
 
         for await (const chunk of stream) {
+          if (chunk.usage) {
+            reportedUsage = chunk.usage;
+          }
           const delta = chunk.choices[0]?.delta?.content;
           if (delta) {
             emittedAny = true;
+            assembled += delta;
             yield {
               type: 'delta',
               text: delta,
@@ -214,11 +298,15 @@ export async function* streamChatCompletion(options: {
           }
         }
 
+        const usage = buildUsage(reportedUsage, options.messages, assembled);
         yield {
           type: 'done',
           provider: 'openrouter',
           model,
           fallbackUsed: true,
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+          usageEstimated: usage.estimated,
         };
         return;
       } catch (err) {
@@ -232,35 +320,40 @@ export async function* streamChatCompletion(options: {
   throw new AppError(502, 'AI_UPSTREAM_FAILED', 'Unable to stream response from AI providers.');
 }
 
-export async function runPromptGuardScore(text: string, guardModel: string): Promise<number | null> {
-  if (!groqClient || !isGroqAvailable()) return null;
+export async function runPromptGuardScore(
+  text: string,
+  guardModel: string,
+): Promise<{ score: number | null; usage?: TokenUsage }> {
+  if (!groqClient || !isGroqAvailable()) return { score: null };
 
+  const messages: ChatMessageParam[] = [{ role: 'user', content: text }];
   try {
     const res = await groqClient.chat.completions.create(
       {
         model: guardModel,
-        messages: [{ role: 'user', content: text }],
+        messages,
         temperature: 0,
         max_tokens: 20,
       },
       { timeout: 4000 },
     );
     const raw = (res.choices[0]?.message?.content ?? '').trim();
+    const usage = buildUsage(res.usage, messages, raw);
     const numeric = Number.parseFloat(raw);
     if (!Number.isNaN(numeric)) {
-      return numeric;
+      return { score: numeric, usage };
     }
     const floatMatch = raw.match(/\b([01](?:\.\d+)?)\b/);
     if (floatMatch?.[1]) {
-      return Number.parseFloat(floatMatch[1]);
+      return { score: Number.parseFloat(floatMatch[1]), usage };
     }
     const lower = raw.toLowerCase();
     if (lower.includes('jailbreak') || lower.includes('injection') || lower.includes('malicious')) {
-      return 1;
+      return { score: 1, usage };
     }
-    return 0;
+    return { score: 0, usage };
   } catch (err) {
     logger.debug({ err, guardModel }, 'Groq Prompt Guard check skipped/failed; relying on heuristic + router');
-    return null;
+    return { score: null };
   }
 }

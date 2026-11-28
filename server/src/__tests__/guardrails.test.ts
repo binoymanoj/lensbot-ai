@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { getDefaultAiConfig } from '../modules/ai/aiConfig.service.js';
 import {
   checkInputGuardrail,
+  computeDeterministicFrustration,
   extractJsonFromModelOutput,
+  generateFollowUpChips,
   sanitizeOutputText,
 } from '../modules/ai/guardrails.js';
 import { normalizeTextInput, stripNoSqlOperators } from '../utils/sanitize.js';
@@ -61,5 +63,74 @@ describe('Guardrails & Sanitization', () => {
       email: 'user@virallens.com',
       nested: { ok: 'yes' },
     });
+  });
+
+  it('detects frustrated tone and thumbs-down boost deterministically', () => {
+    const calm = computeDeterministicFrustration('Tell me about ViralLens Clinics', 0);
+    expect(calm.matchedCue).toBe(false);
+    expect(calm.floorScore).toBe(0);
+
+    const angry = computeDeterministicFrustration(
+      'This is unacceptable and completely broken, still waiting!',
+      0,
+    );
+    expect(angry.matchedCue).toBe(true);
+    expect(angry.floorScore).toBeGreaterThanOrEqual(0.75);
+
+    const repeatedDownvotes = computeDeterministicFrustration('This is still wrong', 2);
+    expect(repeatedDownvotes.floorScore).toBeGreaterThanOrEqual(0.45);
+  });
+
+  it('returns curated follow-up chips for greeting and out-of-scope turns without LLM calls', async () => {
+    const config = getDefaultAiConfig();
+    const greetingChips = await generateFollowUpChips({
+      intent: 'GENERAL_GREETING',
+      userMessage: 'Hello!',
+      assistantReply: 'Hi! How can I help you with ViralLens?',
+      citationTitles: [],
+      config,
+    });
+    expect(greetingChips.length).toBeGreaterThanOrEqual(2);
+    expect(greetingChips.length).toBeLessThanOrEqual(3);
+
+    const recoveryChips = await generateFollowUpChips({
+      intent: 'OUT_OF_SCOPE',
+      userMessage: 'What is the weather in Tokyo?',
+      assistantReply: 'I only answer ViralLens questions.',
+      citationTitles: [],
+      config,
+    });
+    expect(recoveryChips.length).toBeGreaterThanOrEqual(2);
+    expect(recoveryChips.some((c) => c.toLowerCase().includes('virallens'))).toBe(true);
+  });
+
+  it('estimates token counts cleanly when provider usage is omitted', async () => {
+    const { estimateMessagesTokens, estimateTokensFromText } = await import(
+      '../modules/ai/llmRouter.js'
+    );
+    expect(estimateTokensFromText('')).toBe(0);
+    expect(estimateTokensFromText('Hello ViralLens support team')).toBeGreaterThanOrEqual(5);
+    expect(
+      estimateMessagesTokens([
+        { role: 'system', content: 'You are LensBot.' },
+        { role: 'user', content: 'What services does ViralLens provide?' },
+      ]),
+    ).toBeGreaterThan(15);
+  });
+
+  it('normalizes second-person pronouns in follow-up chips to ViralLens', async () => {
+    const { normalizeFollowUpChip } = await import('../modules/ai/guardrails.js');
+    expect(normalizeFollowUpChip('Can you build custom AI agents for us?')).toBe(
+      'Can ViralLens build custom AI agents for us?',
+    );
+    expect(normalizeFollowUpChip('Do you offer GEO pricing tiers?')).toBe(
+      'Does ViralLens offer GEO pricing tiers?',
+    );
+    expect(normalizeFollowUpChip('How do your clinic integrations work?')).toBe(
+      'How do ViralLens clinic integrations work?',
+    );
+    expect(normalizeFollowUpChip('What are your pricing plans?')).toBe(
+      'What are ViralLens pricing plans?',
+    );
   });
 });

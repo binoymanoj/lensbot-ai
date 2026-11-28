@@ -7,6 +7,7 @@ import {
   listAllTicketsAdmin,
   listMyTickets,
   replyToTicketAsAgent,
+  updateTicketGuestEmail,
   updateTicketStatusAdmin,
 } from './tickets.service.js';
 
@@ -14,6 +15,16 @@ export async function handleEscalate(req: Request, res: Response): Promise<void>
   const authReq = req as RequestWithAuth;
   const ticket = await escalateConversationToTicket(authReq, req.body);
   res.status(201).json({ ticket });
+}
+
+export async function handleUpdateTicketGuestEmail(req: Request, res: Response): Promise<void> {
+  const authReq = req as RequestWithAuth;
+  const ticket = await updateTicketGuestEmail(
+    String(req.params.id),
+    authReq,
+    req.body.guestEmail,
+  );
+  res.status(200).json({ ticket });
 }
 
 export async function handleListMyTickets(req: Request, res: Response): Promise<void> {

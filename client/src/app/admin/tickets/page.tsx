@@ -109,21 +109,33 @@ export default function AdminTicketsPage() {
                     <h2 className="text-xs font-semibold text-[var(--text-primary)]">
                       {t.subject}
                     </h2>
-                    <span
-                      className={cn(
-                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize',
-                        t.status === 'resolved'
-                          ? 'bg-emerald-500/20 text-emerald-500'
-                          : t.status === 'in_progress'
-                            ? 'bg-sky-500/20 text-sky-500'
-                            : 'bg-amber-500/20 text-amber-500',
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                      {t.priority === 'high' && (
+                        <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-500">
+                          High
+                        </span>
                       )}
-                    >
-                      {t.status.replace('_', ' ')}
-                    </span>
+                      {t.autoEscalated && (
+                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-500">
+                          Auto-Escalated
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[10px] font-medium capitalize',
+                          t.status === 'resolved'
+                            ? 'bg-emerald-500/20 text-emerald-500'
+                            : t.status === 'in_progress'
+                              ? 'bg-sky-500/20 text-sky-500'
+                              : 'bg-amber-500/20 text-amber-500',
+                        )}
+                      >
+                        {t.status.replace('_', ' ')}
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-1 line-clamp-2 text-[11px] text-[var(--text-muted)]">
-                    {t.reason}
+                    {t.aiSummary || t.reason}
                   </p>
                   <p className="mt-2 text-[10px] text-[var(--text-muted)]">
                     {typeof t.userId === 'object' && t.userId
@@ -145,10 +157,24 @@ export default function AdminTicketsPage() {
               <div className="flex h-full flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {selectedTicket.subject}
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)]">{selectedTicket.reason}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        {selectedTicket.subject}
+                      </h3>
+                      {selectedTicket.priority === 'high' && (
+                        <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-500">
+                          High Priority
+                        </span>
+                      )}
+                      {selectedTicket.autoEscalated && (
+                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-500">
+                          Auto-Escalated{selectedTicket.sentiment ? ` (${selectedTicket.sentiment})` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {selectedTicket.aiSummary || selectedTicket.reason}
+                    </p>
                   </div>
                   {selectedTicket.status !== 'resolved' && (
                     <button

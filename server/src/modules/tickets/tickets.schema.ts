@@ -23,3 +23,7 @@ export const updateTicketStatusSchema = z.object({
   status: z.enum(['open', 'in_progress', 'resolved']),
   priority: z.enum(['low', 'medium', 'high']).optional(),
 });
+
+export const updateGuestEmailSchema = z.object({
+  guestEmail: z.string().trim().email('Please provide a valid email address'),
+});

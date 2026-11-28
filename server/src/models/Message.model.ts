@@ -2,6 +2,13 @@ import mongoose, { Schema, type Document, type Types } from 'mongoose';
 
 export type MessageRole = 'user' | 'assistant' | 'agent' | 'system';
 
+export type SentimentLabel =
+  | 'positive'
+  | 'neutral'
+  | 'confused'
+  | 'frustrated'
+  | 'urgent_angry';
+
 export interface ICitation {
   docId: string;
   title: string;
@@ -25,11 +32,18 @@ export interface IAiMeta {
   completionTokens?: number;
 }
 
+export interface ISentimentMeta {
+  label: SentimentLabel;
+  frustrationScore: number;
+}
+
 export interface IMessage extends Document {
   conversationId: Types.ObjectId;
   role: MessageRole;
   content: string;
   citations: ICitation[];
+  followUps: string[];
+  sentimentMeta?: ISentimentMeta;
   guardrailMeta: IGuardrailMeta;
   aiMeta?: IAiMeta;
   feedback: 'up' | 'down' | null;
@@ -54,6 +68,19 @@ const messageSchema = new Schema<IMessage>(
     role: { type: String, enum: ['user', 'assistant', 'agent', 'system'], required: true },
     content: { type: String, required: true },
     citations: { type: [citationSchema], default: [] },
+    followUps: { type: [String], default: [] },
+    sentimentMeta: {
+      type: {
+        label: {
+          type: String,
+          enum: ['positive', 'neutral', 'confused', 'frustrated', 'urgent_angry'],
+          default: 'neutral',
+        },
+        frustrationScore: { type: Number, default: 0, min: 0, max: 1 },
+      },
+      default: undefined,
+      _id: false,
+    },
     guardrailMeta: {
       type: {
         blocked: { type: Boolean, default: false },

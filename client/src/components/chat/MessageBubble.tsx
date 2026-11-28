@@ -2,13 +2,15 @@
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ExternalLink, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { ChatMessage, Citation } from '@/types/api';
 import { cn, formatRelativeDate } from '@/lib/utils';
 
 interface MessageBubbleProps {
   message: ChatMessage;
   onFeedback?: (messageId: string, feedback: 'up' | 'down' | null) => void;
+  isLatestAssistant?: boolean;
+  onSelectFollowUp?: (question: string) => void;
 }
 
 function safeHttpUrl(raw?: string): string {
@@ -44,13 +46,19 @@ export function CitationChips({ citations }: { citations: Citation[] }) {
   );
 }
 
-export function MessageBubble({ message, onFeedback }: MessageBubbleProps) {
+export function MessageBubble({
+  message,
+  onFeedback,
+  isLatestAssistant = false,
+  onSelectFollowUp,
+}: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isAgent = message.role === 'agent';
   const isGuardBlocked = Boolean(message.guardrailMeta?.blocked);
+  const followUps = message.followUps ?? [];
 
   return (
-    <div className={cn('flex w-full', isUser ? 'justify-end' : 'justify-start')}>
+    <div className={cn('flex w-full flex-col', isUser ? 'items-end' : 'items-start')}>
       <div
         className={cn(
           'max-w-[92%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm transition-colors',
@@ -111,6 +119,22 @@ export function MessageBubble({ message, onFeedback }: MessageBubbleProps) {
           </div>
         )}
       </div>
+
+      {isLatestAssistant && followUps.length > 0 && onSelectFollowUp && (
+        <div className="mt-2.5 flex max-w-[92%] sm:max-w-[82%] flex-wrap gap-1.5">
+          {followUps.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => onSelectFollowUp(chip)}
+              className="group inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <span>{chip}</span>
+              <ArrowUpRight className="h-3 w-3 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

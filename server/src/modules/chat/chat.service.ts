@@ -1,22 +1,37 @@
 import type { RequestWithAuth } from '../../middleware/auth.middleware.js';
 import { AnalyticsEventModel } from '../../models/AnalyticsEvent.model.js';
 import { ConversationModel, type IConversation } from '../../models/Conversation.model.js';
-import { MessageModel, type ICitation, type IMessage } from '../../models/Message.model.js';
+import {
+  LlmTraceModel,
+  type ITraceRagChunk,
+  type ITraceSpan,
+  type TraceStatus,
+} from '../../models/LlmTrace.model.js';
+import {
+  MessageModel,
+  type ICitation,
+  type IMessage,
+  type ISentimentMeta,
+} from '../../models/Message.model.js';
 import { AppError } from '../../utils/errors.js';
+import { logger } from '../../utils/logger.js';
 import { normalizeTextInput } from '../../utils/sanitize.js';
 import { getEffectiveAiConfig } from '../ai/aiConfig.service.js';
 import {
   checkInputGuardrail,
   classifyIntentAndScope,
+  generateFollowUpChipsDetailed,
   sanitizeOutputText,
 } from '../ai/guardrails.js';
 import {
   ensureAnyLlmConfigured,
   streamChatCompletion,
   type ChatMessageParam,
+  type TokenUsage,
 } from '../ai/llmRouter.js';
 import { buildGroundedSystemPrompt, GENERAL_GREETING_PROMPT } from '../ai/prompts.js';
 import { retrieveContext } from '../ai/rag.service.js';
+import { autoEscalateFrustratedConversation } from '../tickets/tickets.service.js';
 
 export type ChatSseCallback = (event: string, data: Record<string, unknown>) => void;
 
@@ -61,10 +76,13 @@ async function emitAndSaveBlockedResponse(params: {
   category: string;
   model: string;
   reply: string;
+  followUps?: string[];
+  sentimentMeta?: ISentimentMeta;
   emit: ChatSseCallback;
 }): Promise<IMessage> {
   const conversationId = String(params.conv._id);
   const latencyMs = Date.now() - params.startedAt;
+  const followUps = params.followUps ?? [];
 
   params.emit('meta', {
     conversationId,
@@ -84,6 +102,8 @@ async function emitAndSaveBlockedResponse(params: {
     conversationId: params.conv._id,
     role: 'assistant',
     content: params.reply,
+    followUps,
+    sentimentMeta: params.sentimentMeta,
     guardrailMeta: {
       blocked: true,
       layer: params.layer,
@@ -105,12 +125,107 @@ async function emitAndSaveBlockedResponse(params: {
     fallbackUsed: false,
   });
 
+  if (followUps.length > 0) {
+    params.emit('followups', { followUps });
+  }
+
   params.emit('done', {
     messageId: String(assistantMessage._id),
     latencyMs,
   });
 
   return assistantMessage;
+}
+
+async function saveLlmTraceSafe(payload: {
+  conversationId: IConversation['_id'];
+  userMessageId: IMessage['_id'];
+  assistantMessageId: IMessage['_id'];
+  userMessage: string;
+  assistantResponse: string;
+  status: TraceStatus;
+  totalLatencyMs: number;
+  usages: Array<TokenUsage | undefined>;
+  routing: {
+    guardBlocked: boolean;
+    guardReason: string;
+    guardScore: number | null;
+    guardLatencyMs: number;
+    intent: string;
+    standaloneQuery: string;
+    routerReason: string;
+    routerLatencyMs: number;
+    routerProvider: string;
+    routerModel: string;
+    sentiment: string;
+    frustrationScore: number;
+    autoEscalated: boolean;
+    escalatedTicketId: string | null;
+  };
+  rag: {
+    mode: 'qdrant' | 'mongo_text' | 'none' | 'skipped';
+    queryUsed: string;
+    topK: number;
+    scoreThreshold: number;
+    latencyMs: number;
+    chunks: ITraceRagChunk[];
+  };
+  generation: {
+    provider: string;
+    model: string;
+    fallbackUsed: boolean;
+    temperature: number;
+    empathyMode: boolean;
+    latencyMs: number;
+    systemPrompt: string;
+    historyTurnsCount: number;
+    outputLeaked: boolean;
+    followUps: string[];
+  };
+  steps: ITraceSpan[];
+}): Promise<void> {
+  try {
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let totalTokens = 0;
+    let estimated = false;
+
+    for (const usage of payload.usages) {
+      if (!usage) continue;
+      promptTokens += usage.promptTokens;
+      completionTokens += usage.completionTokens;
+      totalTokens += usage.totalTokens;
+      if (usage.estimated) estimated = true;
+    }
+
+    await LlmTraceModel.create({
+      conversationId: payload.conversationId,
+      userMessageId: payload.userMessageId,
+      assistantMessageId: payload.assistantMessageId,
+      userMessage: payload.userMessage.slice(0, 2000),
+      assistantResponse: payload.assistantResponse.slice(0, 6000),
+      status: payload.status,
+      totalLatencyMs: payload.totalLatencyMs,
+      tokenUsage: {
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        estimated,
+      },
+      routing: payload.routing,
+      rag: {
+        ...payload.rag,
+        matchedCount: payload.rag.chunks.length,
+      },
+      generation: {
+        ...payload.generation,
+        systemPrompt: payload.generation.systemPrompt.slice(0, 12000),
+      },
+      steps: payload.steps,
+    });
+  } catch (err) {
+    logger.warn({ err, conversationId: String(payload.conversationId) }, 'Failed to persist LLM trace');
+  }
 }
 
 export async function processChatMessage(options: {
@@ -143,6 +258,22 @@ export async function processChatMessage(options: {
     content: messageText,
   });
 
+  const steps: ITraceSpan[] = [];
+  const turnUsages: Array<TokenUsage | undefined> = [];
+
+  steps.push({
+    name: 'input_guard',
+    provider: inputCheck.guardScore !== null && inputCheck.guardScore !== undefined ? 'groq' : 'heuristic',
+    model: config.guardModel,
+    latencyMs: inputCheck.latencyMs ?? 0,
+    promptTokens: inputCheck.usage?.promptTokens,
+    completionTokens: inputCheck.usage?.completionTokens,
+    totalTokens: inputCheck.usage?.totalTokens,
+    status: inputCheck.blocked ? 'blocked' : 'ok',
+    detail: inputCheck.reason ?? (inputCheck.guardScore !== null && inputCheck.guardScore !== undefined ? `score=${inputCheck.guardScore}` : 'clean'),
+  });
+  turnUsages.push(inputCheck.usage);
+
   // Layer 1: Input Guardrail & Prompt Injection Check
   if (inputCheck.blocked) {
     const assistantMessage = await emitAndSaveBlockedResponse({
@@ -153,6 +284,53 @@ export async function processChatMessage(options: {
       model: config.guardModel,
       reply: inputCheck.reply!,
       emit: options.emit,
+    });
+    await saveLlmTraceSafe({
+      conversationId: conv._id,
+      userMessageId: userMessage._id,
+      assistantMessageId: assistantMessage._id,
+      userMessage: messageText,
+      assistantResponse: inputCheck.reply!,
+      status: 'blocked_guardrail',
+      totalLatencyMs: Date.now() - startedAt,
+      usages: turnUsages,
+      routing: {
+        guardBlocked: true,
+        guardReason: inputCheck.reason ?? 'prompt_injection',
+        guardScore: inputCheck.guardScore ?? null,
+        guardLatencyMs: inputCheck.latencyMs ?? 0,
+        intent: 'BLOCKED',
+        standaloneQuery: '',
+        routerReason: inputCheck.reason ?? 'prompt_injection',
+        routerLatencyMs: 0,
+        routerProvider: 'guardrail',
+        routerModel: config.guardModel,
+        sentiment: 'neutral',
+        frustrationScore: 0,
+        autoEscalated: false,
+        escalatedTicketId: null,
+      },
+      rag: {
+        mode: 'skipped',
+        queryUsed: '',
+        topK: config.ragTopK,
+        scoreThreshold: config.ragScoreThreshold,
+        latencyMs: 0,
+        chunks: [],
+      },
+      generation: {
+        provider: 'guardrail',
+        model: config.guardModel,
+        fallbackUsed: false,
+        temperature: 0,
+        empathyMode: false,
+        latencyMs: 0,
+        systemPrompt: '',
+        historyTurnsCount: 0,
+        outputLeaked: false,
+        followUps: [],
+      },
+      steps,
     });
     return { conversationId, userMessage, assistantMessage };
   }
@@ -173,10 +351,49 @@ export async function processChatMessage(options: {
       content: m.content,
     }));
 
-  // Layer 2: Scope & Intent Router
-  const route = await classifyIntentAndScope(messageText, recentHistory, config);
+  const recentThumbsDownCount = recentDocs.filter((m) => m.feedback === 'down').length;
+
+  // Layer 2: Scope, Intent & Sentiment Router
+  const route = await classifyIntentAndScope(
+    messageText,
+    recentHistory,
+    config,
+    recentThumbsDownCount,
+  );
+  turnUsages.push(route.usage);
+  steps.push({
+    name: 'scope_sentiment_router',
+    provider: route.provider,
+    model: route.model,
+    latencyMs: route.latencyMs ?? 0,
+    promptTokens: route.usage?.promptTokens,
+    completionTokens: route.usage?.completionTokens,
+    totalTokens: route.usage?.totalTokens,
+    status: route.fallbackUsed ? 'fallback' : 'ok',
+    detail: `intent=${route.intent}, sentiment=${route.sentiment} (${route.frustrationScore})`,
+  });
+
+  const sentimentMeta: ISentimentMeta = {
+    label: route.sentiment,
+    frustrationScore: route.frustrationScore,
+  };
 
   if (route.intent === 'OUT_OF_SCOPE') {
+    const recoveryFollowUpsMeta = await generateFollowUpChipsDetailed({
+      intent: 'OUT_OF_SCOPE',
+      userMessage: messageText,
+      assistantReply: route.outOfScopeReply!,
+      citationTitles: [],
+      config,
+    });
+    steps.push({
+      name: 'followup_chips',
+      provider: recoveryFollowUpsMeta.provider,
+      model: recoveryFollowUpsMeta.model,
+      latencyMs: recoveryFollowUpsMeta.latencyMs,
+      status: 'ok',
+      detail: `${recoveryFollowUpsMeta.followUps.length} recovery chips`,
+    });
     const assistantMessage = await emitAndSaveBlockedResponse({
       conv,
       startedAt,
@@ -184,15 +401,109 @@ export async function processChatMessage(options: {
       category: 'out_of_scope',
       model: config.routerModel,
       reply: route.outOfScopeReply!,
+      followUps: recoveryFollowUpsMeta.followUps,
+      sentimentMeta,
       emit: options.emit,
+    });
+    await saveLlmTraceSafe({
+      conversationId: conv._id,
+      userMessageId: userMessage._id,
+      assistantMessageId: assistantMessage._id,
+      userMessage: messageText,
+      assistantResponse: route.outOfScopeReply!,
+      status: 'out_of_scope',
+      totalLatencyMs: Date.now() - startedAt,
+      usages: turnUsages,
+      routing: {
+        guardBlocked: false,
+        guardReason: '',
+        guardScore: inputCheck.guardScore ?? null,
+        guardLatencyMs: inputCheck.latencyMs ?? 0,
+        intent: route.intent,
+        standaloneQuery: route.standaloneQuery,
+        routerReason: route.reason,
+        routerLatencyMs: route.latencyMs ?? 0,
+        routerProvider: route.provider ?? 'groq',
+        routerModel: route.model ?? config.routerModel,
+        sentiment: route.sentiment,
+        frustrationScore: route.frustrationScore,
+        autoEscalated: false,
+        escalatedTicketId: null,
+      },
+      rag: {
+        mode: 'skipped',
+        queryUsed: route.standaloneQuery,
+        topK: config.ragTopK,
+        scoreThreshold: config.ragScoreThreshold,
+        latencyMs: 0,
+        chunks: [],
+      },
+      generation: {
+        provider: route.provider ?? 'guardrail',
+        model: route.model ?? config.routerModel,
+        fallbackUsed: Boolean(route.fallbackUsed),
+        temperature: 0,
+        empathyMode: false,
+        latencyMs: 0,
+        systemPrompt: '',
+        historyTurnsCount: recentHistory.length,
+        outputLeaked: false,
+        followUps: recoveryFollowUpsMeta.followUps,
+      },
+      steps,
     });
     return { conversationId, userMessage, assistantMessage };
   }
 
+  // Sentiment Auto-Escalation: frustrated tone automatically creates/upgrades a high-priority ticket
+  const isFrustrated =
+    route.sentiment === 'frustrated' ||
+    route.sentiment === 'urgent_angry' ||
+    route.frustrationScore >= 0.7;
+
+  let escalatedTicketId: string | null = null;
+  if (isFrustrated) {
+    const escStartedAt = Date.now();
+    const subjectBase =
+      messageText.length > 72 ? `${messageText.slice(0, 69)}...` : messageText;
+    const { ticket } = await autoEscalateFrustratedConversation({
+      conversationId,
+      userId: options.authReq.user?.id ?? null,
+      guestSessionId: options.authReq.user ? null : options.authReq.guestSessionId ?? null,
+      subject: `Priority Support: ${subjectBase}`,
+      reason:
+        route.escalationSummary ||
+        route.reason ||
+        'Customer expressed frustration during chat.',
+      sentiment: route.sentiment,
+      frustrationScore: route.frustrationScore,
+      aiSummary: route.escalationSummary || messageText.slice(0, 300),
+    });
+    escalatedTicketId = String(ticket._id);
+
+    options.emit('auto_escalated', {
+      ticketId: escalatedTicketId,
+      priority: ticket.priority,
+      subject: ticket.subject,
+      sentiment: route.sentiment,
+    });
+    steps.push({
+      name: 'auto_escalation',
+      latencyMs: Date.now() - escStartedAt,
+      status: 'ok',
+      detail: `ticket=${escalatedTicketId}, priority=${ticket.priority}`,
+    });
+  }
+
   // Layer 3: RAG Retrieval (skip vector lookup for simple greetings)
   let citations: ICitation[] = [];
-  let systemPrompt = GENERAL_GREETING_PROMPT;
-  let suggestEscalation = route.intent === 'ESCALATE_HUMAN';
+  let ragMode: 'qdrant' | 'mongo_text' | 'none' | 'skipped' = 'skipped';
+  let ragLatencyMs = 0;
+  let ragTraceChunks: ITraceRagChunk[] = [];
+  let systemPrompt = isFrustrated
+    ? `${GENERAL_GREETING_PROMPT}\n\nNote: The customer sounds frustrated. Acknowledge their frustration empathetically and keep your tone calm and helpful.`
+    : GENERAL_GREETING_PROMPT;
+  let suggestEscalation = route.intent === 'ESCALATE_HUMAN' && !isFrustrated;
 
   if (route.intent === 'VIRALLENS_IN_SCOPE' || route.intent === 'ESCALATE_HUMAN') {
     const retrieval = await retrieveContext(
@@ -200,6 +511,17 @@ export async function processChatMessage(options: {
       config.ragTopK,
       config.ragScoreThreshold,
     );
+    ragMode = retrieval.mode;
+    ragLatencyMs = retrieval.latencyMs;
+    ragTraceChunks = retrieval.chunks.map((c) => ({
+      docId: c.docId,
+      title: c.title,
+      category: c.category,
+      sourceUrl: c.sourceUrl,
+      score: c.score,
+      chunkIndex: c.chunkIndex ?? null,
+      textPreview: c.text.slice(0, 650),
+    }));
     citations = retrieval.chunks.map(({ docId, title, category, sourceUrl, score }) => ({
       docId,
       title,
@@ -207,11 +529,30 @@ export async function processChatMessage(options: {
       sourceUrl,
       score,
     }));
-    systemPrompt = buildGroundedSystemPrompt(retrieval.chunks, config.customSystemAddendum);
+    systemPrompt = buildGroundedSystemPrompt(
+      retrieval.chunks,
+      config.customSystemAddendum,
+      isFrustrated,
+    );
 
-    if (retrieval.chunks.length === 0) {
+    if (retrieval.chunks.length === 0 && !isFrustrated) {
       suggestEscalation = true;
     }
+
+    steps.push({
+      name: 'rag_retrieval',
+      provider: ragMode,
+      latencyMs: ragLatencyMs,
+      status: ragMode === 'mongo_text' ? 'fallback' : 'ok',
+      detail: `${retrieval.chunks.length} chunks (${ragMode})`,
+    });
+  } else {
+    steps.push({
+      name: 'rag_retrieval',
+      latencyMs: 0,
+      status: 'skipped',
+      detail: 'Skipped for general greeting',
+    });
   }
 
   if (citations.length > 0) {
@@ -232,6 +573,8 @@ export async function processChatMessage(options: {
   let finalModel = config.primaryModel;
   let fallbackUsed = false;
   let metaEmitted = false;
+  let genUsage: TokenUsage | undefined;
+  const genStartedAt = Date.now();
 
   const llmMessages: ChatMessageParam[] = [
     { role: 'system', content: systemPrompt },
@@ -264,17 +607,61 @@ export async function processChatMessage(options: {
     if (chunk.type === 'delta' && chunk.text) {
       rawContent += chunk.text;
       options.emit('delta', { text: chunk.text });
+    } else if (chunk.type === 'done' && chunk.promptTokens !== undefined) {
+      const completionTokens = chunk.completionTokens ?? 0;
+      genUsage = {
+        promptTokens: chunk.promptTokens,
+        completionTokens,
+        totalTokens: chunk.promptTokens + completionTokens,
+        estimated: Boolean(chunk.usageEstimated),
+      };
     }
   }
 
-  // Layer 4: Output Safety & Leak Guard
+  const genLatencyMs = Date.now() - genStartedAt;
+  turnUsages.push(genUsage);
+  steps.push({
+    name: 'llm_generation',
+    provider: finalProvider,
+    model: finalModel,
+    latencyMs: genLatencyMs,
+    promptTokens: genUsage?.promptTokens,
+    completionTokens: genUsage?.completionTokens,
+    totalTokens: genUsage?.totalTokens,
+    status: fallbackUsed ? 'fallback' : 'ok',
+    detail: `temp=${config.temperature}${isFrustrated ? ', empathy=on' : ''}`,
+  });
+
+  // Layer 4: Output Safety & Leak Guard + Smart Follow-Up Chips
   const { sanitized, leaked } = sanitizeOutputText(rawContent.trim() || 'How can I assist you with ViralLens today?');
+  const followUpMeta = await generateFollowUpChipsDetailed({
+    intent: route.intent,
+    userMessage: messageText,
+    assistantReply: sanitized,
+    citationTitles: citations.map((c) => c.title),
+    config,
+  });
+  const followUps = followUpMeta.followUps;
+  turnUsages.push(followUpMeta.usage);
+  steps.push({
+    name: 'followup_chips',
+    provider: followUpMeta.provider,
+    model: followUpMeta.model,
+    latencyMs: followUpMeta.latencyMs,
+    promptTokens: followUpMeta.usage?.promptTokens,
+    completionTokens: followUpMeta.usage?.completionTokens,
+    totalTokens: followUpMeta.usage?.totalTokens,
+    status: followUpMeta.fallbackUsed ? 'fallback' : 'ok',
+    detail: `${followUps.length} chips`,
+  });
 
   const assistantMessage = await MessageModel.create({
     conversationId: conv._id,
     role: 'assistant',
     content: sanitized,
     citations,
+    followUps,
+    sentimentMeta,
     guardrailMeta: {
       blocked: false,
       layer: leaked ? 'output_guard' : 'none',
@@ -296,6 +683,58 @@ export async function processChatMessage(options: {
     provider: finalProvider,
     model: finalModel,
   });
+
+  await saveLlmTraceSafe({
+    conversationId: conv._id,
+    userMessageId: userMessage._id,
+    assistantMessageId: assistantMessage._id,
+    userMessage: messageText,
+    assistantResponse: sanitized,
+    status: 'completed',
+    totalLatencyMs: Date.now() - startedAt,
+    usages: turnUsages,
+    routing: {
+      guardBlocked: false,
+      guardReason: '',
+      guardScore: inputCheck.guardScore ?? null,
+      guardLatencyMs: inputCheck.latencyMs ?? 0,
+      intent: route.intent,
+      standaloneQuery: route.standaloneQuery,
+      routerReason: route.reason,
+      routerLatencyMs: route.latencyMs ?? 0,
+      routerProvider: route.provider ?? 'groq',
+      routerModel: route.model ?? config.routerModel,
+      sentiment: route.sentiment,
+      frustrationScore: route.frustrationScore,
+      autoEscalated: isFrustrated,
+      escalatedTicketId,
+    },
+    rag: {
+      mode: ragMode,
+      queryUsed: route.standaloneQuery,
+      topK: config.ragTopK,
+      scoreThreshold: config.ragScoreThreshold,
+      latencyMs: ragLatencyMs,
+      chunks: ragTraceChunks,
+    },
+    generation: {
+      provider: finalProvider,
+      model: finalModel,
+      fallbackUsed,
+      temperature: config.temperature,
+      empathyMode: isFrustrated,
+      latencyMs: genLatencyMs,
+      systemPrompt,
+      historyTurnsCount: Math.min(recentHistory.length, 6),
+      outputLeaked: leaked,
+      followUps,
+    },
+    steps,
+  });
+
+  if (followUps.length > 0) {
+    options.emit('followups', { followUps });
+  }
 
   options.emit('done', {
     messageId: String(assistantMessage._id),

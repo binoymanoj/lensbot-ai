@@ -19,6 +19,10 @@ export interface ITicket extends Document {
   reason: string;
   status: TicketStatus;
   priority: TicketPriority;
+  autoEscalated: boolean;
+  sentiment: string;
+  frustrationScore: number;
+  aiSummary: string;
   assignedTo: Types.ObjectId | null;
   agentNotes: ITicketNote[];
   createdAt: Date;
@@ -45,6 +49,10 @@ const ticketSchema = new Schema<ITicket>(
     reason: { type: String, required: true, trim: true, maxlength: 1000 },
     status: { type: String, enum: ['open', 'in_progress', 'resolved'], default: 'open' },
     priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
+    autoEscalated: { type: Boolean, default: false, index: true },
+    sentiment: { type: String, default: 'neutral' },
+    frustrationScore: { type: Number, default: 0, min: 0, max: 1 },
+    aiSummary: { type: String, default: '', maxlength: 500 },
     assignedTo: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     agentNotes: { type: [ticketNoteSchema], default: [] },
   },
@@ -52,5 +60,6 @@ const ticketSchema = new Schema<ITicket>(
 );
 
 ticketSchema.index({ status: 1, createdAt: -1 });
+ticketSchema.index({ priority: 1, createdAt: -1 });
 
 export const TicketModel = mongoose.model<ITicket>('Ticket', ticketSchema);
