@@ -107,10 +107,11 @@ To support **one single `.env` at the repo root** locally while keeping `server/
 | **`users`** | `name`, `email`, `passwordHash` (`select: false`), `role` (`customer` \| `agent` \| `admin`), `failedLoginAttempts`, `lockUntil`, `lastLoginAt` | `email` (unique) |
 | **`refresh_tokens`** | `userId`, `tokenHash`, `familyId`, `expiresAt`, `revokedAt`, `replacedByHash`, `userAgent`, `ip` | `tokenHash` (unique), `familyId`, `expiresAt` (TTL `expireAfterSeconds: 0`) |
 | **`conversations`** | `userId` (nullable), `guestSessionId` (nullable), `title`, `status` (`active` \| `escalated` \| `closed`), `messageCount`, `lastMessageAt` | `{ userId: 1, lastMessageAt: -1 }`, `{ guestSessionId: 1, lastMessageAt: -1 }` |
-| **`messages`** | `conversationId`, `role` (`user` \| `assistant` \| `agent`), `content`, `citations[]`, `guardrailMeta` (`blocked`, `layer`, `category`), `aiMeta` (`provider`, `model`, `fallbackUsed`, `latencyMs`, `promptTokens`, `completionTokens`), `feedback` (`up` \| `down` \| `null`) | `{ conversationId: 1, createdAt: 1 }` |
+| **`messages`** | `conversationId`, `role` (`user` \| `assistant` \| `agent`), `content`, `citations[]`, `followUps[]`, `sentimentMeta` (`label`, `frustrationScore`), `guardrailMeta` (`blocked`, `layer`, `category`), `aiMeta` (`provider`, `model`, `fallbackUsed`, `latencyMs`, `promptTokens`, `completionTokens`), `feedback` (`up` \| `down` \| `null`) | `{ conversationId: 1, createdAt: 1 }` |
 | **`knowledge_documents`** | `title`, `category`, `sourceUrl`, `content`, `contentHash`, `chunkCount`, `status` (`pending` \| `indexed` \| `failed`), `errorMessage`, `embeddingModel`, `createdBy` | `contentHash`, `category`, text index on `title` + `content` (fallback keyword search) |
-| **`tickets`** | `conversationId`, `userId` (nullable), `guestEmail` (nullable), `subject`, `reason`, `status` (`open` \| `in_progress` \| `resolved`), `priority` (`low` \| `medium` \| `high`), `assignedTo`, `agentNotes[]` | `{ status: 1, createdAt: -1 }`, `{ userId: 1 }` |
+| **`tickets`** | `conversationId`, `userId` (nullable), `guestEmail` (nullable), `subject`, `reason`, `status` (`open` \| `in_progress` \| `resolved`), `priority` (`low` \| `medium` \| `high`), `autoEscalated`, `sentiment`, `frustrationScore`, `aiSummary`, `assignedTo`, `agentNotes[]` | `{ status: 1, createdAt: -1 }`, `{ priority: 1, createdAt: -1 }`, `{ userId: 1 }` |
 | **`ai_configs`** | `singletonKey` (`default`), `primaryProvider`, `primaryModel`, `routerModel`, `guardModel`, `fallbackModel`, `temperature`, `ragTopK`, `ragScoreThreshold`, `guardrailStrictness`, `customSystemAddendum`, `updatedBy` | `singletonKey` (unique) |
+| **`llm_traces`** | `conversationId`, `userMessage`, `assistantResponse`, `status` (`completed` \| `blocked_guardrail` \| `out_of_scope` \| `error`), `totalLatencyMs`, `tokenUsage`, `routing` (`intent`, `sentiment`, `frustrationScore`, `autoEscalated`), `rag` (`mode`, `queryUsed`, `chunks[]`), `generation` (`model`, `systemPrompt`, `followUps[]`), `steps[]` | `{ createdAt: -1 }`, `{ conversationId: 1 }`, `{ status: 1 }`, `createdAt` (60-day TTL) |
 | **`analytics_events`** | `eventType` (`chat` \| `fallback` \| `guardrail_block` \| `escalation` \| `feedback`), `metadata`, `createdAt` | `{ eventType: 1, createdAt: -1 }`, `createdAt` (90-day TTL) |
 
 ---
@@ -136,7 +137,8 @@ To support **one single `.env` at the repo root** locally while keeping `server/
 - `PATCH /api/chat/messages/:id/feedback` — *(Optional Auth, ownership checked)* Sets `feedback: 'up' | 'down'`.
 
 ### 5.3 Escalation & Ticket Routes (`/api/tickets`)
-- `POST /api/tickets/escalate` — *(Optional Auth)* Escalates a conversation to human support (`conversationId`, `subject`, `reason`, optional `guestEmail`). Marks conversation `status: 'escalated'`.
+- `POST /api/tickets/escalate` — *(Optional Auth, rate-limited)* Escalates a conversation to human support (`conversationId`, `subject`, `reason`, optional `guestEmail`). Marks conversation `status: 'escalated'`.
+- `PATCH /api/tickets/:id/guest-email` — *(Optional Auth, guest session verified)* Attaches a guest's contact email to an auto-escalated ticket.
 - `GET /api/tickets/mine` — *(Protected)* Returns tickets belonging to the logged-in customer.
 
 ### 5.4 Admin & Agent Routes (`/api/admin`)
@@ -150,9 +152,11 @@ To support **one single `.env` at the repo root** locally while keeping `server/
   - `GET /api/admin/tickets` — List/filter tickets (`open`, `in_progress`, `resolved`).
   - `POST /api/admin/tickets/:id/reply` — Posts an `agent` message directly into the customer's `Conversation` and updates ticket status.
   - `PATCH /api/admin/tickets/:id/status` — Transition ticket status / assign agent.
-- **AI Config & Analytics (`admin` only)**:
+- **AI Config, Tracing & Analytics (`admin` only)**:
   - `GET /api/admin/ai-config` / `PUT /api/admin/ai-config`
-  - `GET /api/admin/analytics` — Aggregated counts over 7d / 30d window.
+  - `GET /api/admin/analytics` — Aggregated counts, escalation/sentiment totals, and 30d token/latency stats.
+  - `GET /api/admin/traces` — Paginated, filterable LLM trace explorer with 30d token & latency (`avg` / `p95`) summary.
+  - `GET /api/admin/traces/:id` — Full prompt-to-response trace replay, waterfall spans, system prompt, and retrieved RAG chunks.
 
 ### 5.5 Health Endpoint
 - `GET /api/health` — Returns `{ status: 'ok' | 'degraded', mongo: 'up' | 'down', qdrant: 'up' | 'down', uptimeSec }`. Used by Docker healthchecks and optional free-tier keep-alive pings.

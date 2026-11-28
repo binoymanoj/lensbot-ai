@@ -55,6 +55,7 @@ client/
     │       ├── page.tsx        # Operations & AI Analytics dashboard
     │       ├── kb/page.tsx     # Knowledge Base CRUD, file upload & Qdrant indexing status
     │       ├── tickets/page.tsx# Human Agent Escalation Inbox
+    │       ├── traces/page.tsx # Admin-only LLM Tracing, Token Usage & RAG Inspector
     │       └── ai-config/page.tsx # Live LLM, RAG & Guardrail configuration UI
     ├── components/
     │   ├── Navbar.tsx          # Responsive top navigation + mobile drawer + ThemeSelector
@@ -86,11 +87,13 @@ client/
   - Uses `100dvh` height and `safe-area-inset-bottom` padding on mobile, with a slide-out conversation drawer and mobile menu.
   - On desktop, the conversation sidebar is **collapsible** and **drag-resizable** (`220px`–`440px`), and the chat reading column toggles between Standard and Wide mode—all persisted in `localStorage`.
 - **Light & Dark Theme System (`ThemeContext.tsx` + `ThemeSelector.tsx`)**:
-  - 6 persisted color themes across dark (*Midnight Indigo*, *Emerald Slate*, *Amber Carbon*) and light (*Crisp Daylight*, *Sage Paper*, *Warm Sand*).
+  - 6 persisted color themes across dark (*Midnight Indigo*, *Ocean Graphite*, *Obsidian Mono*) and light (*Crisp Daylight*, *Sage Paper*, *Warm Sand*).
 - **Prompt Starters**: Curated quick questions tailored to ViralLens (AI & custom software, Clinics AI booking & ABA $5k pilot, GEO pricing, offices & careers).
 - **Real-Time Streaming UI (`useChatStream.ts`)**:
   - Uses native `fetch()` with `ReadableStream` (allowing `POST` payloads, `Authorization` headers, and `x-guest-session-id` headers).
-  - Handles SSE events (`meta`, `sources`, `delta`, `guardrail`, `escalate_suggested`, `done`, `error`), animated typing indicator, **Stop** (`AbortController`), and a subtle *"Connecting to ViralLens Support..."* indicator on slow cold starts.
+  - Handles SSE events (`meta`, `sources`, `delta`, `guardrail`, `escalate_suggested`, `auto_escalated`, `followups`, `done`, `error`), animated typing indicator, **Stop** (`AbortController`), and a subtle *"Connecting to ViralLens Support..."* indicator on slow cold starts.
+- **Smart Follow-Up Chips**: Displays 2–3 contextual, scope-safe follow-up pills below the latest assistant message (including topic-recovery chips after out-of-scope notices); clicking a chip sends it immediately.
+- **Priority Auto-Escalation Banner**: When frustrated tone triggers an automatic high-priority ticket (`auto_escalated`), displays a calm *"Priority Support Ticket Created"* banner (with an optional email capture input for guests).
 - **Past Conversations Sidebar**: Lists user's/guest's saved conversations sorted by `lastMessageAt`, with delete and instant switching.
 
 ### 3.2 Authentication Pages (`/login`, `/signup`)
@@ -112,7 +115,9 @@ Protected by `<RoleGate allowed={['admin', 'agent']}>`:
    - Manual **"Re-index All"** action for Qdrant synchronization.
 3. **`/admin/tickets` (Agent Inbox)**:
    - Queue of escalated customer chats with full AI conversation transcript + agent reply box + status transitions (`open` -> `in_progress` -> `resolved`).
-4. **`/admin/ai-config` (Admin-only Live Config)**:
+4. **`/admin/traces` (Admin-only LLM Tracing & RAG Inspector)**:
+   - Displays 30d token usage (`prompt` / `completion`), average & `p95` end-to-end latency, RAG retrieval latency, step-by-step waterfall spans, prompt-to-response replay (with collapsible system prompt), and retrieved Qdrant KB chunks + similarity scores.
+5. **`/admin/ai-config` (Admin-only Live Config)**:
    - Configure primary Groq model, OpenRouter fallback model, temperature, `RAG_TOP_K`, `RAG_SCORE_THRESHOLD`, guardrail strictness (`strict` / `balanced`), and custom system prompt addendum — persisted in MongoDB without redeploying.
 
 ---
@@ -126,6 +131,8 @@ export type ChatStreamEvent =
   | { event: 'delta'; data: { text: string } }
   | { event: 'guardrail'; data: { blocked: boolean; layer: string; category: string; message: string } }
   | { event: 'escalate_suggested'; data: { reason: string } }
+  | { event: 'auto_escalated'; data: { ticketId: string; priority: 'high'; subject: string } }
+  | { event: 'followups'; data: { followUps: string[] } }
   | { event: 'done'; data: { messageId: string; latencyMs: number } }
   | { event: 'error'; data: { code: string; message: string } };
 ```
