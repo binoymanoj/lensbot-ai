@@ -35,4 +35,11 @@ We build production RAG pipelines with Qdrant and guardrails.`;
     }
     expect(totalChunks).toBeGreaterThanOrEqual(20);
   });
+
+  it('uses port 443 for portless HTTPS Qdrant Cloud URLs and keeps explicit/local ports', async () => {
+    const { resolveQdrantPort } = await import('../config/qdrant.js');
+    expect(resolveQdrantPort('https://example-cluster.cloud.qdrant.io')).toBe(443);
+    expect(resolveQdrantPort('https://example-cluster.cloud.qdrant.io:6333')).toBe(6333);
+    expect(resolveQdrantPort('http://localhost:6333')).toBe(6333);
+  });
 });

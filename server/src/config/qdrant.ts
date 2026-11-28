@@ -9,9 +9,22 @@ export const NEMOTRON_FREE_VECTOR_DIM = 2048;
 
 export type QdrantVectorName = typeof BGE_SMALL_VECTOR_NAME | typeof NEMOTRON_FREE_VECTOR_NAME;
 
+export function resolveQdrantPort(rawUrl: string): number {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.port) {
+      return Number(parsed.port);
+    }
+    return parsed.protocol === 'https:' ? 443 : 6333;
+  } catch {
+    return 6333;
+  }
+}
+
 export const qdrantClient = new QdrantClient({
-  url: env.QDRANT_URL,
-  apiKey: env.QDRANT_API_KEY || undefined,
+  url: env.QDRANT_URL.trim(),
+  port: resolveQdrantPort(env.QDRANT_URL.trim()),
+  apiKey: env.QDRANT_API_KEY.trim() || undefined,
   checkCompatibility: false,
 });
 
@@ -72,7 +85,8 @@ export async function isQdrantHealthy(): Promise<boolean> {
   try {
     await qdrantClient.getCollections();
     return true;
-  } catch {
+  } catch (err) {
+    logger.warn({ err }, 'Qdrant health check failed');
     return false;
   }
 }
