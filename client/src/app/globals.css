@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+/* Default: Midnight Indigo (Dark) */
+:root,
+html[data-theme="midnight-indigo"] {
+  --bg-app: #080b12;
+  --bg-surface: #0f1420;
+  --bg-elevated: #141b2b;
+  --bg-subtle: #1a2234;
+  --bg-glass: rgba(8, 11, 18, 0.88);
+  --border-subtle: #1f293d;
+  --border-strong: #32415e;
+  --text-primary: #f3f6fc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #7f8ea3;
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --user-bubble: #4f46e5;
+  --user-bubble-fg: #ffffff;
+  --code-bg: rgba(148, 163, 184, 0.16);
+  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="ocean-graphite"] {
+  --bg-app: #090c10;
+  --bg-surface: #10151c;
+  --bg-elevated: #161d26;
+  --bg-subtle: #1e2633;
+  --bg-glass: rgba(9, 12, 16, 0.88);
+  --border-subtle: #232c3a;
+  --border-strong: #364357;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8494a7;
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(14, 165, 233, 0.15);
+  --user-bubble: #0284c7;
+  --user-bubble-fg: #ffffff;
+  --code-bg: rgba(148, 163, 184, 0.16);
+  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="obsidian-mono"] {
+  --bg-app: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181c;
+  --bg-subtle: #232329;
+  --bg-glass: rgba(9, 9, 11, 0.88);
+  --border-subtle: #27272e;
+  --border-strong: #3f3f49;
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-muted: #8a8a96;
+  --accent: #e4e4e7;
+  --accent-hover: #ffffff;
+  --accent-fg: #09090b;
+  --accent-soft: rgba(228, 228, 231, 0.12);
+  --user-bubble: #27272a;
+  --user-bubble-fg: #fafafa;
+  --code-bg: rgba(228, 228, 231, 0.12);
+  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Light Themes */
+html[data-theme="crisp-daylight"] {
+  --bg-app: #f6f8fc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-subtle: #e2e8f0;
+  --bg-glass: rgba(246, 248, 252, 0.9);
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --user-bubble: #4f46e5;
+  --user-bubble-fg: #ffffff;
+  --code-bg: rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 10px 28px -12px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="sage-paper"] {
+  --bg-app: #f3f8f6;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eaf3ef;
+  --bg-subtle: #d7e8e1;
+  --bg-glass: rgba(243, 248, 246, 0.9);
+  --border-subtle: #d4e4dd;
+  --border-strong: #b4cec3;
+  --text-primary: #0d241c;
+  --text-secondary: #2d4c40;
+  --text-muted: #5b7b6e;
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(5, 150, 105, 0.11);
+  --user-bubble: #059669;
+  --user-bubble-fg: #ffffff;
+  --code-bg: rgba(13, 36, 28, 0.08);
+  --shadow-card: 0 10px 28px -12px rgba(13, 36, 28, 0.12);
+}
+
+html[data-theme="warm-sand"] {
+  --bg-app: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3ede4;
+  --bg-subtle: #e7ddd0;
+  --bg-glass: rgba(250, 247, 242, 0.9);
+  --border-subtle: #e6dccf;
+  --border-strong: #d0c0ac;
+  --text-primary: #1f1913;
+  --text-secondary: #4a3f34;
+  --text-muted: #7a6b5b;
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(217, 119, 6, 0.12);
+  --user-bubble: #d97706;
+  --user-bubble-fg: #ffffff;
+  --code-bg: rgba(31, 25, 19, 0.08);
+  --shadow-card: 0 10px 28px -12px rgba(31, 25, 19, 0.12);
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.markdown-body p {
+  margin-bottom: 0.55rem;
+}
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.45rem 0 0.65rem 1.25rem;
+}
+.markdown-body ul {
+  list-style-type: disc;
+}
+.markdown-body ol {
+  list-style-type: decimal;
+}
+.markdown-body li {
+  margin-bottom: 0.25rem;
+}
+.markdown-body code {
+  background: var(--code-bg);
+  padding: 0.1rem 0.38rem;
+  border-radius: 0.35rem;
+  font-size: 0.85em;
+}
+.markdown-body strong {
+  font-weight: 600;
+  color: inherit;
+}

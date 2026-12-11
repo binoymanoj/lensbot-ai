@@ -1,0 +1,12 @@
+{
+  "slug": "docker",
+  "name": "Docker",
+  "assistantName": "LensBot",
+  "website": "https://www.docker.com",
+  "docsUrl": "https://docs.docker.com",
+  "description": "Unofficial demo. Docker provides tools to build, share and run applications in containers, including Docker Engine, Docker Desktop, Docker Compose and Docker Hub.",
+  "topics": ["installation and setup", "Docker Engine, images and containers", "volumes and networking", "Docker Compose", "Docker Hub, usage limits and plans", "accounts and security", "troubleshooting"],
+  "promptStarters": ["How do I install Docker Engine on Ubuntu?", "How do I persist data from a container?", "What are the Docker Hub pull limits?", "My Docker daemon will not start. How do I troubleshoot it?"],
+  "greetingChips": ["How do I install Docker Engine on Ubuntu?", "How do I free up disk space used by Docker?", "What are the Docker Hub pull limits?"],
+  "recoveryChips": ["How do I persist data with volumes?", "Why is the Docker daemon not starting?", "How do I recover my Docker account?"]
+}
